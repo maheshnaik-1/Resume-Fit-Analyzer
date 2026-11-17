@@ -1,0 +1,54 @@
+SUGALI MAHESH NAIK 
+ 
+Address: 7-36-5, Near Murari School, Nandamuri Nagar, KLD Road, Anantapur District, Andhra Pradesh, India, 515004 
+Contact No: 8309487790|8106810977 
+Mail Id: 24691A05S5@mits.ac.in|mahihcr@gmail.com 
+LinkedIn: https://www.linkedin.com/in/mahesh-naik-sugali-71b513336 
+TECHNICAL COMPETENCIES 
+ 
+OS: Windows | Linux 
+Programming Language: Java (Core Java), C, HTML, CSS, JavaScript 
+Databases: MySQL  
+Other Interests: Software Development | Artificial Intelligence and Machine Learning 
+INTERPERSONAL SKILLS 
+ 
+Teamwork & Collaboration | Communication | Willingness to Learn  
+INTERESTS & HOBBIES 
+ 
+Listening to Music | Playing Musical Instruments 
+LANGUAGES KNOWN 
+ 
+English | Telugu 
+PERSONAL DETAILS 
+ 
+Mother’s Name: Sugali Kalavathi 
+Father’s Name: Sugali Vasu Ram Naik 
+D.O.B: 30-09-2005 
+EDUCATION 
+ 
+Bachelors of Technology in Computer Science Engineering | Madanapalle Institute of Technology & Science, Kadiri Road, Andhra Pradesh 
+Session: 2024-2028(Currently in 3nd year) | Score: 8.6 CGPA 
+Intermediate (BIEAP) | Narayana Jr College, Anantapur, Andhra Pradesh 
+Session: 2022-2024 | Percentage: 91.2% 
+Matriculation (SSC) | Sri Saraswathi Vidyanikethan EM High School, Anantapur District, Andhra Pradesh 
+Session: 2021-2022 | Percentage: 86.66% 
+TRAINING & PROJECTS 
+ 
+RESUME FIT ANALYZER – RESUME ANALYSIS & ATS SCORING WEB APPLICATION 
+Duration: Personal Project (Ongoing) 
+Environment: VS Code 
+Languages/Database: Java, JavaScript, React, Spring Boot, SQLite 
+A web application is being developed to analyze resumes and calculate ATS compatibility scores. 
+Resume text extraction, skill detection, and job role recommendations are yet to be developed. 
+ACADEMIC ACHIEVEMENTS 
+ 
+Cleared the department-level hackathon and advanced to the institute-level round of SIH 2026. 
+CERTIFICATIONS 
+ 
+Certification on “Java Programming for Beginners” – Simplilearn SkillUp, August 2025  
+Certification on “Introduction to Generative AI Studio” – Simplilearn SkillUp, August 2025 
+EXTRA CURRICULAR & CO-CURRICULAR ACHIEVEMENTS 
+ 
+Trained in piano and achieved 2nd place in a team performance during 8th grade. 
+Participated in the SYNAPSE 2K25 hackathon at Mohan Babu University.
+

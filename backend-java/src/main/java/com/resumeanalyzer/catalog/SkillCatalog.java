@@ -120,7 +120,7 @@ public final class SkillCatalog {
         // Cloud
         map.put("AWS", List.of("AWS", "Amazon Web Services", "EC2", "S3", "Lambda"));
         map.put("Azure", List.of("Azure", "Microsoft Azure"));
-        map.put("Cloud Computing", List.of("Cloud Computing", "Cloud"));
+        map.put("Cloud Computing", List.of("Cloud Computing", "Cloud Technologies", "Cloud Platforms", "Cloud Infrastructure"));
         map.put("Cloud Architecture", List.of("Cloud Architecture", "Cloud Architect"));
 
         // Data Science
@@ -133,7 +133,7 @@ public final class SkillCatalog {
         map.put("Machine Learning", List.of("Machine Learning", "ML"));
         map.put("Deep Learning", List.of("Deep Learning", "DL"));
         map.put("TensorFlow", List.of("TensorFlow", "Tensor Flow"));
-        map.put("PyTorch", List.of("PyTorch", "Torch"));
+        map.put("PyTorch", List.of("PyTorch", "TorchVision", "TorchText"));
         map.put("NLP", List.of("NLP", "Natural Language Processing"));
 
         // Data Engineering
@@ -144,7 +144,7 @@ public final class SkillCatalog {
         // CS Fundamentals
         map.put("OOP", List.of("OOP", "Object Oriented Programming"));
         map.put("Algorithms", List.of("Algorithms", "Algorithm Design"));
-        map.put("Data Structures", List.of("Data Structures", "DS"));
+        map.put("Data Structures", List.of("Data Structures", "DS & Algo", "DS/Algo"));
         map.put("DSA", List.of("DSA", "Data Structures and Algorithms"));
         map.put("Problem Solving", List.of("Problem Solving", "Analytical Thinking"));
 
@@ -155,7 +155,7 @@ public final class SkillCatalog {
         map.put("Bug Tracking", List.of("Bug Tracking", "Bug Fixing"));
 
         // iOS
-        map.put("Swift", List.of("Swift", "Swift Language"));
+        map.put("Swift", List.of("Swift", "Swift Language", "Swift Programming"));
         map.put("SwiftUI", List.of("SwiftUI"));
         map.put("UIKit", List.of("UIKit"));
         map.put("Objective-C", List.of("Objective-C", "Objective C"));

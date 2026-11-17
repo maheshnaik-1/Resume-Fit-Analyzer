@@ -22,7 +22,38 @@ public class SkillEngineService {
     // Precompiled regex patterns for job description skill detection (canonical-only)
     private static final Map<String, Pattern> JOB_PATTERNS = new LinkedHashMap<>();
 
-    private static final Pattern C_PATTERN = Pattern.compile("(?<!\\w)C(?!\\w|[+#])", Pattern.CASE_INSENSITIVE);
+    private static final Pattern C_PATTERN = Pattern.compile(
+            "(?<!\\w)(?<!(?i)(?:flat|block|sector|room|plot|tower|building|gate|apartment|apt|suite|unit|ward|cabin)\\s)"
+            + "(?<!(?i)(?:category|phase|level|tier|step|series|group|section|schedule|part|option|form|item|model|appendix|exhibit|figure|table)\\s)"
+            + "(?<!(?i)grade:\\s)(?<!(?i)grade\\s)(?<!(?i)class:\\s)(?<!(?i)class\\s)(?<!(?i)type-)(?<!(?i)usb-)(?<!(?i)vitamin\\s)"
+            + "(?:C(?![\\w+#]|/[oO]|[)\\]]|[-–—](?:type|usb))|c(?=\\s*(?:programming|language)|/(?:c\\+\\+|cpp)))"
+    );
+
+    private static final Pattern SPRING_PATTERN = Pattern.compile(
+            "(?<!\\w)(?<!(?i)cold\\s)Spring(?![\\w-])(?!(?i)\\s*(?:19\\d{2}|20\\d{2}|semester|term|break|quarter|session|fall|winter|summer))\\b"
+    );
+
+    private static final Pattern COMMUNICATION_PATTERN = Pattern.compile(
+            "(?<!(?i)electronics\\s*&\\s*)(?<!(?i)electronics\\s+and\\s*)(?<!(?i)tele)(?<!(?i)satellite\\s)(?<!(?i)wireless\\s)(?<!(?i)data\\s)(?<!(?i)mass\\s)(?<!(?i)optical\\s)"
+            + "\\bCommunication(?:\\s+Skills?)?\\b(?!(?i)\\s+Engineering)"
+    );
+
+    private static final Pattern SWIFT_PATTERN = Pattern.compile(
+            "(?<!\\w)Swift(?![\\w-])(?!(?i)\\s*(?:code|transfer|network|bic|message|banking))\\b"
+    );
+
+    private static final Pattern ML_PATTERN = Pattern.compile(
+            "\\bML\\b|(?i)\\b(?:machine\\s+learning|ai/ml|ml/dl|mlops)\\b|(?i)\\bml\\s+(?:models?|engineers?|pipelines?|algorithms?|training|inference)\\b"
+    );
+
+    private static final Pattern DL_PATTERN = Pattern.compile(
+            "(?<!(?i)driver'?s?\\s)(?<!(?i)driving\\s)\\bDL\\b(?![\\d-])|(?i)\\b(?:deep\\s+learning|ai/dl|ml/dl)\\b|(?i)\\bdl\\s+(?:models?|engineers?|networks?|training|inference)\\b"
+    );
+
+    private static final Pattern DS_PATTERN = Pattern.compile(
+            "(?<!(?i)(?:cse|b\\.?tech|m\\.?tech|branch|specialization|nintendo)[\\s(-]*)"
+            + "(?i)\\b(?:data\\s+structures?|ds\\s*&\\s*a(?:lgo(?:rithms?)?)?|ds\\s*/\\s*algo(?:rithms?)?|dsa)\\b"
+    );
 
     static {
         for (String skill : SkillCatalog.CANONICAL_SKILLS) {
@@ -32,6 +63,18 @@ public class SkillEngineService {
             for (String alias : aliases) {
                 if ("C".equals(alias)) {
                     aliasPatterns.add(C_PATTERN);
+                } else if ("Spring".equalsIgnoreCase(alias)) {
+                    aliasPatterns.add(SPRING_PATTERN);
+                } else if ("Communication".equalsIgnoreCase(alias)) {
+                    aliasPatterns.add(COMMUNICATION_PATTERN);
+                } else if ("Swift".equalsIgnoreCase(alias)) {
+                    aliasPatterns.add(SWIFT_PATTERN);
+                } else if ("ML".equals(alias)) {
+                    aliasPatterns.add(ML_PATTERN);
+                } else if ("DL".equals(alias)) {
+                    aliasPatterns.add(DL_PATTERN);
+                } else if ("DS".equals(alias) || "DS & Algo".equalsIgnoreCase(alias) || "DS/Algo".equalsIgnoreCase(alias)) {
+                    aliasPatterns.add(DS_PATTERN);
                 } else {
                     aliasPatterns.add(Pattern.compile("(?<!\\w)" + Pattern.quote(alias) + "(?!\\w)", Pattern.CASE_INSENSITIVE));
                 }
@@ -41,6 +84,10 @@ public class SkillEngineService {
             // Build Job Description Pattern (canonical name only)
             if ("C".equals(skill)) {
                 JOB_PATTERNS.put(skill, C_PATTERN);
+            } else if ("Communication".equalsIgnoreCase(skill)) {
+                JOB_PATTERNS.put(skill, COMMUNICATION_PATTERN);
+            } else if ("Swift".equalsIgnoreCase(skill)) {
+                JOB_PATTERNS.put(skill, SWIFT_PATTERN);
             } else {
                 JOB_PATTERNS.put(skill, Pattern.compile("(?<!\\w)" + Pattern.quote(skill) + "(?!\\w)", Pattern.CASE_INSENSITIVE));
             }

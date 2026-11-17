@@ -221,4 +221,138 @@ public class SkillEngineServiceTest {
         assertEquals(r1.getMatchedSkills(), r2.getMatchedSkills());
         assertEquals(r1.getMissingSkills(), r2.getMissingSkills());
     }
+
+    // ==========================================
+    // Stage 5: Skill False-Positive Hardening Tests
+    // ==========================================
+
+    @Test
+    @DisplayName("15. Synthetic Resume 4: Non-Programming 'C' false positive prevention (c/o, Grade C, bullet c)")
+    void testSyntheticResume4FalsePositivePrevention() {
+        String resume = "Robert Brown\n"
+                + "EXPERIENCE\n"
+                + "Address: c/o University Housing, Block 4\n"
+                + "Candidate achieved Grade: C in General Chemistry\n"
+                + "Key Milestones:\n"
+                + "a) Completed orientation\n"
+                + "b) Passed safety audit\n"
+                + "c) Led team briefing\n"
+                + "Equipped with USB-C and Type-C accessories";
+
+        List<String> detected = skillEngineService.detectResumeSkills(resume);
+
+        assertFalse(detected.contains("C"), "Must NOT detect 'C' programming language from c/o, Grade: C, or list item c)");
+    }
+
+    @Test
+    @DisplayName("16. ML and DL false-positive prevention on units (ml, dl)")
+    void testMlDlFalsePositivePrevention() {
+        String text = "Measured 500 ml of solution into a 200 ml beaker. Download link: click to dl dataset.";
+        List<String> detected = skillEngineService.detectResumeSkills(text);
+
+        assertFalse(detected.contains("Machine Learning"), "500 ml must NOT trigger Machine Learning");
+        assertFalse(detected.contains("Deep Learning"), "dl must NOT trigger Deep Learning");
+    }
+
+    @Test
+    @DisplayName("17. Legitimate uppercase ML, DL, and AI/ML detection in project descriptions")
+    void testLegitimateMlDlDetection() {
+        String text = "Projects:\n"
+                + "- Fraud Detection Engine: Trained ML models and DL neural networks using PyTorch and Python.\n"
+                + "- Computer Vision: Built real-time AI/ML pipelines for image classification.";
+
+        List<String> detected = skillEngineService.detectResumeSkills(text);
+
+        assertTrue(detected.contains("Machine Learning"), "Must detect Machine Learning from 'ML' and 'AI/ML'");
+        assertTrue(detected.contains("Deep Learning"), "Must detect Deep Learning from 'DL'");
+        assertTrue(detected.contains("PyTorch"));
+        assertTrue(detected.contains("Python"));
+    }
+
+    @Test
+    @DisplayName("18. Legitimate C detection in project descriptions and skill listings")
+    void testLegitimateCInProjectsAndSkills() {
+        String text = "Built dual-axis controller using Arduino and Embedded C. Additional experience in C programming and C++.";
+        List<String> detected = skillEngineService.detectResumeSkills(text);
+
+        assertTrue(detected.contains("C"), "Must detect C programming");
+        assertTrue(detected.contains("Embedded C"), "Must detect Embedded C");
+        assertTrue(detected.contains("C++"), "Must detect C++");
+    }
+
+    @Test
+    @DisplayName("19. Spring false positive prevention (Spring 2023, Spring semester) vs legitimate Spring detection")
+    void testSpringDisambiguation() {
+        String academicText = "Graduated in Spring 2023 after completing the Spring semester with honors. Attended Spring term.";
+        List<String> academicDetected = skillEngineService.detectResumeSkills(academicText);
+        assertFalse(academicDetected.contains("Spring Boot"), "Spring 2023 and Spring semester must NOT detect Spring Boot");
+
+        String techText = "Backend developer proficient in Java, Spring, Hibernate, and REST APIs.";
+        List<String> techDetected = skillEngineService.detectResumeSkills(techText);
+        assertTrue(techDetected.contains("Spring Boot"), "Spring in tech stack list MUST detect Spring Boot");
+    }
+
+    @Test
+    @DisplayName("20. Communication false positive prevention (ECE / Electronics & Communication) vs legitimate Communication")
+    void testCommunicationDisambiguation() {
+        String branchText = "B.Tech in Electronics & Communication Engineering from ABC College. Minor in Telecommunication.";
+        List<String> branchDetected = skillEngineService.detectResumeSkills(branchText);
+        assertFalse(branchDetected.contains("Communication"), "Electronics & Communication Engineering must NOT trigger Communication skill");
+
+        String softSkillText = "Demonstrated strong written and verbal communication skills across cross-functional teams.";
+        List<String> softSkillDetected = skillEngineService.detectResumeSkills(softSkillText);
+        assertTrue(softSkillDetected.contains("Communication"), "Written and verbal communication must detect Communication");
+    }
+
+    @Test
+    @DisplayName("21. C false positive prevention on addresses (Flat C, Block C, Sector C) and categories (Category C, Phase C)")
+    void testCAddressAndCategoryPrevention() {
+        String addressText = "Address: Flat C, Tower C, Sector C, Block C, Building C. Category C applicant in Phase C of trial, Level C cleared.";
+        List<String> addressDetected = skillEngineService.detectResumeSkills(addressText);
+        assertFalse(addressDetected.contains("C"), "Flat C, Block C, Sector C, Category C, Phase C must NOT detect C language");
+
+        String progText = "Languages: C, C++, Python, Java.";
+        List<String> progDetected = skillEngineService.detectResumeSkills(progText);
+        assertTrue(progDetected.contains("C"), "C in languages list MUST detect C");
+    }
+
+    @Test
+    @DisplayName("22. Broad alias disambiguation for Cloud, Torch, DS, and Swift")
+    void testBroadAliasDisambiguation() {
+        // Cloud: Point Cloud / Word Cloud must not detect Cloud Computing
+        String nonCloudText = "Generated a 3D Point Cloud and visual Word Cloud for linguistic text analysis.";
+        List<String> nonCloudDetected = skillEngineService.detectResumeSkills(nonCloudText);
+        assertFalse(nonCloudDetected.contains("Cloud Computing"), "Point Cloud and Word Cloud must NOT trigger Cloud Computing");
+
+        String cloudText = "Hands-on experience with Cloud Computing, Cloud Technologies, and AWS.";
+        List<String> cloudDetected = skillEngineService.detectResumeSkills(cloudText);
+        assertTrue(cloudDetected.contains("Cloud Computing"), "Cloud Technologies must trigger Cloud Computing");
+
+        // Torch: generic torch must not trigger PyTorch
+        String torchText = "Carried the Olympic torch during the university sports festival.";
+        List<String> torchDetected = skillEngineService.detectResumeSkills(torchText);
+        assertFalse(torchDetected.contains("PyTorch"), "Olympic torch must NOT trigger PyTorch");
+
+        String pytorchText = "Built neural networks using PyTorch and TorchVision.";
+        List<String> pytorchDetected = skillEngineService.detectResumeSkills(pytorchText);
+        assertTrue(pytorchDetected.contains("PyTorch"), "PyTorch and TorchVision must trigger PyTorch");
+
+        // DS: CSE (DS) must not trigger Data Structures
+        String dsBranchText = "B.Tech in CSE (DS) from NIT Trichy.";
+        List<String> dsBranchDetected = skillEngineService.detectResumeSkills(dsBranchText);
+        assertFalse(dsBranchDetected.contains("Data Structures"), "CSE (DS) must NOT trigger Data Structures");
+
+        String dsaText = "Strong problem solver in Data Structures and Algorithms with DS & Algo practice.";
+        List<String> dsaDetected = skillEngineService.detectResumeSkills(dsaText);
+        assertTrue(dsaDetected.contains("Data Structures"), "Data Structures must be detected");
+
+        // Swift: SWIFT code/transfer must not trigger Swift
+        String bankingText = "Processed international SWIFT transfer using SWIFT code.";
+        List<String> bankingDetected = skillEngineService.detectResumeSkills(bankingText);
+        assertFalse(bankingDetected.contains("Swift"), "SWIFT transfer/code must NOT trigger Swift");
+
+        String iosText = "iOS developer experienced in Swift, SwiftUI, and Xcode.";
+        List<String> iosDetected = skillEngineService.detectResumeSkills(iosText);
+        assertTrue(iosDetected.contains("Swift"), "iOS Swift must be detected");
+    }
 }

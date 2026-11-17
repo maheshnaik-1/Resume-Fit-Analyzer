@@ -68,6 +68,13 @@
     grid-column:4;
 }
 
+.certifications-panel .modern-list{
+    max-height:180px;
+    overflow-y:auto;
+    overflow-x:hidden;
+    padding-right:4px;
+}
+
 /* Insights Grid Columns */
 .projects-panel{
     grid-column:1;

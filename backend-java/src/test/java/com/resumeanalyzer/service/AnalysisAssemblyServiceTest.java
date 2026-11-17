@@ -80,7 +80,7 @@ public class AnalysisAssemblyServiceTest {
         // Resume summary
         ResumeSummaryDto summary = response.getResumeSummary();
         assertNotNull(summary);
-        assertTrue(summary.getEducation().contains("B.Tech"));
+        assertTrue(summary.getEducation().stream().anyMatch(e -> e.contains("B.Tech")));
         assertTrue(summary.getCertifications().contains("AWS"));
         assertTrue(summary.getSkills().contains("Java"));
 
