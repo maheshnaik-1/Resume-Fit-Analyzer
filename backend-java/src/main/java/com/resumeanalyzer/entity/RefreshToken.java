@@ -15,6 +15,7 @@ public class RefreshToken {
     public static final String REASON_LOGOUT = "LOGOUT";
     public static final String REASON_LOGOUT_ALL = "LOGOUT_ALL";
     public static final String REASON_REUSE = "REUSE";
+    public static final String REASON_PASSWORD_CHANGE = "PASSWORD_CHANGE";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

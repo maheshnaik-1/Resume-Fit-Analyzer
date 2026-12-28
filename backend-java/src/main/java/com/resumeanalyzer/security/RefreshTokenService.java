@@ -166,10 +166,16 @@ public class RefreshTokenService {
 
     @Transactional
     public void revokeAllForUser(Long userId) {
+        revokeAllForUser(userId, RefreshToken.REASON_LOGOUT_ALL);
+    }
+
+    @Transactional
+    public void revokeAllForUser(Long userId, String reason) {
         if (userId == null) {
             return;
         }
-        refreshTokenRepository.revokeAllForUser(userId, formatTimestamp(Instant.now()), RefreshToken.REASON_LOGOUT_ALL);
+        String effectiveReason = (reason != null && !reason.isBlank()) ? reason : RefreshToken.REASON_LOGOUT_ALL;
+        refreshTokenRepository.revokeAllForUser(userId, formatTimestamp(Instant.now()), effectiveReason);
     }
 
     public ResponseCookie buildRefreshCookie(String rawRefreshToken) {

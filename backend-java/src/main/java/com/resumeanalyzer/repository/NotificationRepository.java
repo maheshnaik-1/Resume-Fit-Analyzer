@@ -29,4 +29,15 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Transactional
     @Query("UPDATE Notification n SET n.isRead = 1 WHERE n.email = :email")
     int markAllAsReadByEmail(@Param("email") String email);
+
+    @Query("SELECT COUNT(n) FROM Notification n WHERE LOWER(TRIM(n.email)) = LOWER(TRIM(:email)) AND (n.isRead IS NULL OR n.isRead = 0)")
+    long countUnreadByNormalizedEmail(@Param("email") String email);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Notification n SET n.email = :newEmail WHERE LOWER(TRIM(n.email)) = LOWER(TRIM(:oldEmail))")
+    int updateEmailByNormalizedEmail(@Param("oldEmail") String oldEmail, @Param("newEmail") String newEmail);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM Notification n WHERE LOWER(TRIM(n.email)) = LOWER(TRIM(:email))")
+    int deleteByNormalizedEmail(@Param("email") String email);
 }

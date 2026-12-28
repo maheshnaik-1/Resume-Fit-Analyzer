@@ -102,6 +102,7 @@ function Dashboard() {
 
   }, []);
 
+  const [analytics, setAnalytics] = useState(null);
   const [stats, setStats] = useState({
     total_analyses: 0,
     highest_score: 0,
@@ -130,14 +131,23 @@ function Dashboard() {
 
   const fetchDashboardStats = async () => {
     try {
-      const response = await apiFetch("/dashboard-stats");
+      const [statsRes, analyticsRes] = await Promise.all([
+        apiFetch("/dashboard-stats"),
+        apiFetch("/dashboard-analytics"),
+      ]);
 
-      if (!response.ok) return;
+      if (statsRes.ok) {
+        const data = await statsRes.json();
+        if (data && typeof data === "object" && "total_analyses" in data) {
+          setStats(data);
+        }
+      }
 
-      const data = await response.json();
-
-      if (data && typeof data === "object" && "total_analyses" in data) {
-        setStats(data);
+      if (analyticsRes.ok) {
+        const analyticsData = await analyticsRes.json();
+        if (analyticsData && typeof analyticsData === "object") {
+          setAnalytics(analyticsData);
+        }
       }
     } catch (error) {
       console.log(error);
@@ -573,7 +583,7 @@ return (
         companyRoles={companyRoles}
     />
 
-{result && (
+{(result || history.length > 0) && (
 
     <div className="analytics-section">
 
@@ -587,10 +597,12 @@ return (
 
                 <CompanyChart
                     history={history}
+                    companyStats={analytics?.companyStats || null}
                 />
 
                 <RoleChart
                     history={history}
+                    roleStats={analytics?.roleStats || null}
                 />
 
             </div>
@@ -602,6 +614,39 @@ return (
                 />
 
             </div>
+
+            {analytics?.skillAnalyticsCoverage?.totalRecords > 0 && (
+                <div className="card analytics-card">
+                    <div className="analytics-card-header">
+                        <h2>🧩 Most Frequently Missing Skills</h2>
+                        <p className="analytics-coverage-note">
+                            Based on {analytics.skillAnalyticsCoverage.recordsWithSkillData} of {analytics.skillAnalyticsCoverage.totalRecords} analyses
+                        </p>
+                    </div>
+                    {Array.isArray(analytics.topMissingSkills) && analytics.topMissingSkills.length > 0 ? (
+                        <div className="missing-skills-list">
+                            {analytics.topMissingSkills.map((item) => (
+                                <div key={item.skill} className="missing-skill-row">
+                                    <div className="missing-skill-meta">
+                                        <span>{item.skill}</span>
+                                        <span>{item.count}× ({Number(item.percentage).toFixed(1)}%)</span>
+                                    </div>
+                                    <div className="missing-skill-bar-track">
+                                        <div
+                                            className="missing-skill-bar-fill"
+                                            style={{ width: `${Math.min(100, Math.max(0, Number(item.percentage) || 0))}%` }}
+                                        />
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="analytics-empty">
+                            <p>No missing skills recorded across analyses with skill data.</p>
+                        </div>
+                    )}
+                </div>
+            )}
 
         </div>
 

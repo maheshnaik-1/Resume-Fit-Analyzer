@@ -4,6 +4,7 @@ import com.resumeanalyzer.dto.ErrorDetailResponse;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -12,6 +13,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -61,6 +63,19 @@ public class GlobalExceptionHandler {
         logger.warn("Duplicate email: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ErrorDetailResponse(ex.getMessage()));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorDetailResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+        String cause = ex.getMostSpecificCause() != null ? ex.getMostSpecificCause().getMessage() : "";
+        if (cause != null && cause.toLowerCase().contains("email")) {
+            logger.warn("Unique email constraint conflict");
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new ErrorDetailResponse("Email already exists"));
+        }
+        logger.warn("Data integrity violation");
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErrorDetailResponse("Request conflicts with existing data."));
     }
 
     @ExceptionHandler(InvalidFileException.class)
@@ -124,6 +139,14 @@ public class GlobalExceptionHandler {
         logger.warn("Constraint violation: {}", message);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorDetailResponse(message, "Validation failed"));
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorDetailResponse> handleMissingRequestParam(MissingServletRequestParameterException ex) {
+        String message = "Missing required parameter '" + ex.getParameterName() + "'.";
+        logger.warn("Missing request parameter: {}", message);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ErrorDetailResponse(message));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

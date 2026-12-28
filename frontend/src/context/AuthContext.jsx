@@ -131,6 +131,20 @@ export function AuthProvider({ children }) {
         });
     }, []);
 
+    const applyFreshSession = useCallback(({ accessToken, expiresIn = 900, user: nextUser }) => {
+        if (accessToken) {
+            setSessionToken(accessToken, expiresIn, nextUser || null, true);
+        }
+        if (nextUser) {
+            setUser(nextUser);
+        }
+    }, []);
+
+    const clearLocalSession = useCallback(() => {
+        clearInMemoryAuth(true);
+        setUser(null);
+    }, []);
+
     const logout = useCallback(async () => {
         try {
             await apiFetch("/auth/logout", { method: "POST" }, { retryOn401: false });
@@ -150,9 +164,11 @@ export function AuthProvider({ children }) {
             authLoading,
             login,
             updateUser,
+            applyFreshSession,
+            clearLocalSession,
             logout,
         }),
-        [user, isAuthenticated, authLoading, login, updateUser, logout]
+        [user, isAuthenticated, authLoading, login, updateUser, applyFreshSession, clearLocalSession, logout]
     );
 
     return (

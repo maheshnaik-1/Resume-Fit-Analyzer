@@ -2,6 +2,7 @@ package com.resumeanalyzer.repository;
 
 import com.resumeanalyzer.entity.ResumeHistory;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -44,4 +45,15 @@ public interface ResumeHistoryRepository extends JpaRepository<ResumeHistory, Lo
             @Param("company") String company,
             @Param("role") String role
     );
+
+    @Query("SELECT COUNT(r) FROM ResumeHistory r WHERE LOWER(TRIM(r.email)) = LOWER(TRIM(:email))")
+    long countByNormalizedEmail(@Param("email") String email);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE ResumeHistory r SET r.email = :newEmail WHERE LOWER(TRIM(r.email)) = LOWER(TRIM(:oldEmail))")
+    int updateEmailByNormalizedEmail(@Param("oldEmail") String oldEmail, @Param("newEmail") String newEmail);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM ResumeHistory r WHERE LOWER(TRIM(r.email)) = LOWER(TRIM(:email))")
+    int deleteByNormalizedEmail(@Param("email") String email);
 }

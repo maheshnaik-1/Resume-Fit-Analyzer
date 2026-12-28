@@ -66,7 +66,12 @@ public class RepositoryIntegrationTest {
         assertEquals("boii@gmail.com", user.getEmail(), "Stored email must match canonical address");
         assertEquals("Mahesh", user.getName(), "User name must match record");
         assertNotNull(user.getPassword(), "Password hash must be present");
-        assertTrue(user.getPassword().startsWith("$2b$"), "Password hash format should be bcrypt");
+        assertTrue(
+                user.getPassword().startsWith("$2a$")
+                        || user.getPassword().startsWith("$2b$")
+                        || user.getPassword().startsWith("$2y$"),
+                "Password hash format should be bcrypt"
+        );
 
         // Test existence check
         boolean exists = userRepository.existsByNormalizedEmail("  BOII@GMAIL.COM ");

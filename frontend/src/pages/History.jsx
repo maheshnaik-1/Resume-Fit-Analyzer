@@ -3,17 +3,33 @@ import { useNavigate, useLocation } from "react-router-dom";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { apiFetch, encodePathSegment } from "../utils/api";
+import {
+    clampPage,
+    countDistinctNormalized,
+    escapeCsvCell,
+    formatHistoryDate,
+    parseHistoryDate,
+    toggleComparisonSelection,
+} from "../utils/historyUtils";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import ConfirmModal from "../components/ConfirmModal";
+import ComparisonModal from "../components/ComparisonModal";
 
 function History(){
 
     const [history, setHistory] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState("");
     const [search, setSearch] = useState("");
     const [sortBy, setSortBy] = useState("newest");
     const [currentPage, setCurrentPage] = useState(1);
     const [pendingDeleteId, setPendingDeleteId] = useState(null);
+    const [selectedIds, setSelectedIds] = useState([]);
+    const [compareOpen, setCompareOpen] = useState(false);
+    const [compareLoading, setCompareLoading] = useState(false);
+    const [compareError, setCompareError] = useState("");
+    const [compareData, setCompareData] = useState(null);
     const rowsPerPage = 10;
     const navigate = useNavigate();
     const location = useLocation();
@@ -21,95 +37,106 @@ function History(){
     const { toast } = useToast();
 
     const fetchHistory = async () => {
+        setLoading(true);
+        setLoadError("");
         try {
             const response = await apiFetch("/history");
 
-            if (!response.ok) return;
+            if (!response.ok) {
+                const errData = await response.json().catch(() => ({}));
+                const msg = errData.detail || "Unable to load analysis history.";
+                setLoadError(msg);
+                toast.error(msg);
+                return;
+            }
 
             const data = await response.json();
 
             if (Array.isArray(data)) {
-
                 setHistory(data);
-
+                setSelectedIds((prev) => prev.filter((id) => data.some((item) => item.id === id)));
             }
-
         } catch (error) {
-
             console.log(error);
-
+            const msg = "Backend connection failed. Unable to load history.";
+            setLoadError(msg);
+            toast.error(msg);
+        } finally {
+            setLoading(false);
         }
-
     };
 
     useEffect(() => {
-
         let isMounted = true;
 
         async function loadHistory() {
+            setLoading(true);
+            setLoadError("");
             try {
                 const response = await apiFetch("/history");
 
-                if (!response.ok) return;
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    if (isMounted) {
+                        setLoadError(errData.detail || "Unable to load analysis history.");
+                    }
+                    return;
+                }
 
                 const data = await response.json();
 
                 if (isMounted && Array.isArray(data)) {
-
                     setHistory(data);
-
                 }
-
             } catch (error) {
-
                 console.log(error);
-
+                if (isMounted) {
+                    setLoadError("Backend connection failed. Unable to load history.");
+                }
+            } finally {
+                if (isMounted) {
+                    setLoading(false);
+                }
             }
-
         }
 
         loadHistory();
 
         return () => {
-
             isMounted = false;
-
         };
-
     }, []);
 
     const filteredHistory = history.filter((item) => {
-
         const query = search.trim().toLowerCase();
+        const company = (item.company || "").toLowerCase();
+        const role = (item.role || "").toLowerCase();
 
-        return (
-            item.company.toLowerCase().includes(query) ||
-            item.role.toLowerCase().includes(query)
-        );
-
+        return company.includes(query) || role.includes(query);
     });
 
     const sortedHistory = [...filteredHistory].sort((a, b) => {
-
         if (sortBy === "highest") {
-            return b.ats_score - a.ats_score;
+            return (b.ats_score ?? 0) - (a.ats_score ?? 0);
         }
 
         if (sortBy === "lowest") {
-            return a.ats_score - b.ats_score;
+            return (a.ats_score ?? 0) - (b.ats_score ?? 0);
         }
+
+        const timeA = parseHistoryDate(a.analyzed_at)?.getTime() ?? 0;
+        const timeB = parseHistoryDate(b.analyzed_at)?.getTime() ?? 0;
 
         if (sortBy === "oldest") {
-            return new Date(a.analyzed_at) - new Date(b.analyzed_at);
+            return timeA - timeB;
         }
 
-        return new Date(b.analyzed_at) - new Date(a.analyzed_at);
-
+        return timeB - timeA;
     });
 
     const totalPages = Math.ceil(sortedHistory.length / rowsPerPage);
-
-    const startIndex = (currentPage - 1) * rowsPerPage;
+    const safeCurrentPage = clampPage(currentPage, totalPages);
+    const startIndex = (safeCurrentPage - 1) * rowsPerPage;
 
     const currentRows = sortedHistory.slice(
         startIndex,
@@ -120,71 +147,44 @@ function History(){
 
     const highestATS =
         history.length > 0
-            ? Math.max(...history.map(item => item.ats_score)).toFixed(2)
+            ? Math.max(...history.map((item) => Number(item.ats_score) || 0)).toFixed(2)
             : 0;
 
-    const totalCompanies =
-        new Set(history.map(item => item.company)).size;
-
-    const totalRoles =
-        new Set(history.map(item => item.role)).size;
+    const totalCompanies = countDistinctNormalized(history, "company");
+    const totalRoles = countDistinctNormalized(history, "role");
 
     const exportCSV = () => {
-
         if (history.length === 0) {
             toast.warning("No history available.");
             return;
         }
 
-        const headers = [
-            "Company",
-            "Role",
-            "ATS Score",
-            "Date"
-        ];
+        const headers = ["Company", "Role", "ATS Score", "Date"];
 
-        const rows = history.map(item => [
-
-            item.company,
-
-            item.role,
-
-            item.ats_score,
-
-            item.analyzed_at
-
+        const rows = history.map((item) => [
+            escapeCsvCell(item.company),
+            escapeCsvCell(item.role),
+            escapeCsvCell(Number(item.ats_score ?? 0)),
+            escapeCsvCell(item.analyzed_at),
         ]);
 
         const csvContent = [
-
-            headers.join(","),
-
-            ...rows.map(row => row.join(","))
-
-        ].join("\n");
+            headers.map(escapeCsvCell).join(","),
+            ...rows.map((row) => row.join(",")),
+        ].join("\r\n");
 
         const blob = new Blob(
-
             [csvContent],
-
             { type: "text/csv;charset=utf-8;" }
-
         );
 
         const url = URL.createObjectURL(blob);
-
         const link = document.createElement("a");
-
         link.href = url;
-
         const today = new Date().toISOString().split("T")[0];
-
         link.download = `Resume_History_${today}.csv`;
-
         link.click();
-
         URL.revokeObjectURL(url);
-
     };
 
     const exportPDF = () => {
@@ -240,7 +240,7 @@ function History(){
 
                 `${item.ats_score}%`,
 
-                new Date(item.analyzed_at).toLocaleString()
+                formatHistoryDate(item.analyzed_at)
 
             ])
 
@@ -280,6 +280,41 @@ function History(){
 
     const deleteHistory = (historyId) => {
         setPendingDeleteId(historyId);
+    };
+
+    const handleToggleSelect = (historyId) => {
+        setSelectedIds((prev) => {
+            if (!prev.includes(historyId) && prev.length >= 2) {
+                toast.info("You can compare up to 2 analyses at a time. Uncheck one first.");
+                return prev;
+            }
+            return toggleComparisonSelection(prev, historyId, 2);
+        });
+    };
+
+    const handleCompareSelected = async () => {
+        if (selectedIds.length !== 2) return;
+        const [baseId, targetId] = selectedIds;
+        setCompareOpen(true);
+        setCompareLoading(true);
+        setCompareError("");
+        setCompareData(null);
+        try {
+            const response = await apiFetch(
+                `/history/compare?baseId=${encodePathSegment(baseId)}&targetId=${encodePathSegment(targetId)}`
+            );
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                setCompareError(data.detail || "Unable to compare the selected analyses.");
+                return;
+            }
+            setCompareData(data);
+        } catch (err) {
+            console.log(err);
+            setCompareError("Backend connection failed. Unable to compare analyses.");
+        } finally {
+            setCompareLoading(false);
+        }
     };
 
     const confirmDeleteHistory = async () => {
@@ -478,7 +513,10 @@ function History(){
                     type="text"
                     placeholder="Search by company or role..."
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onChange={(e) => {
+                        setSearch(e.target.value);
+                        setCurrentPage(1);
+                    }}
                     className="history-search-input"
                     aria-label="Search by company or role"
                 />
@@ -486,7 +524,10 @@ function History(){
                     <button
                         type="button"
                         className="history-search-clear"
-                        onClick={() => setSearch("")}
+                        onClick={() => {
+                            setSearch("");
+                            setCurrentPage(1);
+                        }}
                         title="Clear search"
                         aria-label="Clear search"
                     >
@@ -511,7 +552,10 @@ function History(){
             <div className="history-sort-wrapper">
                 <select
                     value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
+                    onChange={(e) => {
+                        setSortBy(e.target.value);
+                        setCurrentPage(1);
+                    }}
                     className="history-sort-select"
                     aria-label="Sort history by"
                 >
@@ -574,7 +618,45 @@ function History(){
 
         </div>
 
-        {history.length === 0 ? (
+        {selectedIds.length > 0 && (
+            <div className="history-compare-bar" role="region" aria-label="Analysis comparison controls">
+                <span>
+                    {selectedIds.length === 2
+                        ? "2 analyses selected and ready to compare."
+                        : "Select 1 more analysis to compare side by side."}
+                </span>
+                <div className="history-compare-actions">
+                    <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => setSelectedIds([])}
+                    >
+                        Clear
+                    </button>
+                    <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={selectedIds.length !== 2}
+                        onClick={handleCompareSelected}
+                    >
+                        Compare Selected ({selectedIds.length}/2)
+                    </button>
+                </div>
+            </div>
+        )}
+
+        {loading ? (
+            <div className="result-card history-card history-empty-card" role="status" aria-live="polite">
+                <p className="history-empty-desc">Loading analysis history...</p>
+            </div>
+        ) : loadError ? (
+            <div className="result-card history-card history-empty-card" role="alert">
+                <p className="history-empty-desc">{loadError}</p>
+                <button type="button" className="btn btn-primary" onClick={fetchHistory}>
+                    Retry
+                </button>
+            </div>
+        ) : history.length === 0 ? (
 
             <div className="result-card history-card history-empty-card">
 
@@ -647,6 +729,7 @@ function History(){
                 <thead>
 
                     <tr>
+                    <th className="history-col-select" aria-label="Select for comparison">Compare</th>
                     <th className="history-th-company">Company</th>
                     <th className="history-th-role">Role</th>
                     <th className="history-th-score">ATS Score</th>
@@ -662,7 +745,7 @@ function History(){
 
                     <tr className="history-empty-row">
 
-                        <td colSpan="5">
+                        <td colSpan="6">
                             <div className="history-search-zero-state">
                                 <div className="history-search-zero-icon-wrap">
                                     <svg
@@ -724,9 +807,29 @@ function History(){
                         <tr
                             key={item.id || index}
                             className="history-row"
+                            tabIndex={0}
                             onClick={() => openHistoryResult(item.id)}
-                            title="Click to view detailed analysis"
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    openHistoryResult(item.id);
+                                }
+                            }}
+                            title="Click or press Enter to view detailed analysis"
                         >
+
+                        <td
+                            className="history-col-select"
+                            onClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => e.stopPropagation()}
+                        >
+                            <input
+                                type="checkbox"
+                                checked={selectedIds.includes(item.id)}
+                                onChange={() => handleToggleSelect(item.id)}
+                                aria-label={`Select ${item.company} ${item.role} for comparison`}
+                            />
+                        </td>
 
                         <td className="history-col-company">
                             <span className="history-company-name">{item.company}</span>
@@ -771,7 +874,7 @@ function History(){
                                     <line x1="8" y1="2" x2="8" y2="6" />
                                     <line x1="3" y1="10" x2="21" y2="10" />
                                 </svg>
-                                <span>{new Date(item.analyzed_at).toLocaleString()}</span>
+                                <span>{formatHistoryDate(item.analyzed_at)}</span>
                             </div>
                         </td>
 
@@ -901,6 +1004,14 @@ function History(){
             destructive={true}
             onConfirm={confirmDeleteHistory}
             onCancel={() => setPendingDeleteId(null)}
+        />
+
+        <ComparisonModal
+            open={compareOpen}
+            loading={compareLoading}
+            error={compareError}
+            data={compareData}
+            onClose={() => setCompareOpen(false)}
         />
 
         </div>

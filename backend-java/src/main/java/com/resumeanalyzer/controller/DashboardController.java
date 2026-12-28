@@ -1,8 +1,10 @@
 package com.resumeanalyzer.controller;
 
+import com.resumeanalyzer.dto.DashboardAnalyticsDto;
 import com.resumeanalyzer.dto.DashboardStatsDto;
 import com.resumeanalyzer.security.AuthenticatedUser;
 import com.resumeanalyzer.security.CurrentUserService;
+import com.resumeanalyzer.service.DashboardAnalyticsService;
 import com.resumeanalyzer.service.DashboardStatsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -19,10 +21,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class DashboardController {
 
     private final DashboardStatsService dashboardStatsService;
+    private final DashboardAnalyticsService dashboardAnalyticsService;
     private final CurrentUserService currentUserService;
 
-    public DashboardController(DashboardStatsService dashboardStatsService, CurrentUserService currentUserService) {
+    public DashboardController(
+            DashboardStatsService dashboardStatsService,
+            DashboardAnalyticsService dashboardAnalyticsService,
+            CurrentUserService currentUserService
+    ) {
         this.dashboardStatsService = dashboardStatsService;
+        this.dashboardAnalyticsService = dashboardAnalyticsService;
         this.currentUserService = currentUserService;
     }
 
@@ -35,6 +43,17 @@ public class DashboardController {
     public ResponseEntity<DashboardStatsDto> getMyDashboardStats() {
         AuthenticatedUser currentUser = currentUserService.requireCurrentUser();
         return ResponseEntity.ok(dashboardStatsService.getDashboardStats(currentUser.normalizedEmail()));
+    }
+
+    @GetMapping("/dashboard-analytics")
+    @Operation(summary = "Get detailed dashboard analytics", description = "Returns ATS trend points, company/role score statistics, and missing-skill frequency coverage for the authenticated user.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Analytics returned successfully"),
+            @ApiResponse(responseCode = "401", description = "Authentication required")
+    })
+    public ResponseEntity<DashboardAnalyticsDto> getMyDashboardAnalytics() {
+        AuthenticatedUser currentUser = currentUserService.requireCurrentUser();
+        return ResponseEntity.ok(dashboardAnalyticsService.getAnalytics(currentUser.normalizedEmail()));
     }
 
     @GetMapping("/dashboard-stats/{email}")

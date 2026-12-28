@@ -83,4 +83,8 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     );
 
     long countByUserIdAndRevokedAtIsNull(Long userId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM RefreshToken rt WHERE rt.userId = :userId")
+    int deleteByUserId(@Param("userId") Long userId);
 }

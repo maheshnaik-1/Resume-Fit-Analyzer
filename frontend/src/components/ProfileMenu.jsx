@@ -34,6 +34,20 @@ function ProfileMenu({
         });
     };
 
+    const handleProfileNavigation = () => {
+        navigate("/profile", {
+            state: {
+                dashboardState: {
+                    result,
+                    company,
+                    role,
+                    requiredSkills,
+                    fileName: file?.name,
+                },
+            },
+        });
+    };
+
     return (
         <div className="profile-menu" role="dialog" aria-label="User Account Menu">
             {/* 1. Profile Header Block */}
@@ -55,6 +69,29 @@ function ProfileMenu({
 
             {/* 2. Navigation Items */}
             <div className="profile-menu-nav">
+                <button
+                    type="button"
+                    className="profile-menu-item"
+                    onClick={handleProfileNavigation}
+                    aria-label="Account Settings"
+                >
+                    <svg
+                        className="menu-item-icon"
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                    </svg>
+                    <span>Account Settings</span>
+                </button>
                 <button
                     type="button"
                     className="profile-menu-item"
@@ -111,7 +148,7 @@ function ProfileMenu({
 
             {/* 4. Compact Version Metadata */}
             <div className="profile-menu-footer">
-                <span>Resume Fit Analyzer v1.0</span>
+                <span>Resume Fit Analyzer v2.0</span>
             </div>
         </div>
     );
