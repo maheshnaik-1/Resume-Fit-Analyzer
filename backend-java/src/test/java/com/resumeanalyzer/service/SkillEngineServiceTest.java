@@ -24,7 +24,7 @@ public class SkillEngineServiceTest {
     void testCatalogIntegrity() {
         assertEquals(69, SkillCatalog.CANONICAL_SKILLS.size(), "Catalog must contain exactly 69 canonical skills");
         assertEquals(65, SkillCatalog.SKILL_ALIASES.size(), "Catalog must contain exactly 65 alias mappings");
-        
+
         // Verify fallback for unmapped skills
         assertEquals(List.of("Microservices"), SkillCatalog.getAliasesForSkill("Microservices"));
         assertEquals(List.of("Linux"), SkillCatalog.getAliasesForSkill("Linux"));
@@ -241,7 +241,8 @@ public class SkillEngineServiceTest {
 
         List<String> detected = skillEngineService.detectResumeSkills(resume);
 
-        assertFalse(detected.contains("C"), "Must NOT detect 'C' programming language from c/o, Grade: C, or list item c)");
+        assertFalse(detected.contains("C"),
+                "Must NOT detect 'C' programming language from c/o, Grade: C, or list item c)");
     }
 
     @Test
@@ -285,7 +286,8 @@ public class SkillEngineServiceTest {
     void testSpringDisambiguation() {
         String academicText = "Graduated in Spring 2023 after completing the Spring semester with honors. Attended Spring term.";
         List<String> academicDetected = skillEngineService.detectResumeSkills(academicText);
-        assertFalse(academicDetected.contains("Spring Boot"), "Spring 2023 and Spring semester must NOT detect Spring Boot");
+        assertFalse(academicDetected.contains("Spring Boot"),
+                "Spring 2023 and Spring semester must NOT detect Spring Boot");
 
         String techText = "Backend developer proficient in Java, Spring, Hibernate, and REST APIs.";
         List<String> techDetected = skillEngineService.detectResumeSkills(techText);
@@ -297,11 +299,13 @@ public class SkillEngineServiceTest {
     void testCommunicationDisambiguation() {
         String branchText = "B.Tech in Electronics & Communication Engineering from ABC College. Minor in Telecommunication.";
         List<String> branchDetected = skillEngineService.detectResumeSkills(branchText);
-        assertFalse(branchDetected.contains("Communication"), "Electronics & Communication Engineering must NOT trigger Communication skill");
+        assertFalse(branchDetected.contains("Communication"),
+                "Electronics & Communication Engineering must NOT trigger Communication skill");
 
         String softSkillText = "Demonstrated strong written and verbal communication skills across cross-functional teams.";
         List<String> softSkillDetected = skillEngineService.detectResumeSkills(softSkillText);
-        assertTrue(softSkillDetected.contains("Communication"), "Written and verbal communication must detect Communication");
+        assertTrue(softSkillDetected.contains("Communication"),
+                "Written and verbal communication must detect Communication");
     }
 
     @Test
@@ -309,7 +313,8 @@ public class SkillEngineServiceTest {
     void testCAddressAndCategoryPrevention() {
         String addressText = "Address: Flat C, Tower C, Sector C, Block C, Building C. Category C applicant in Phase C of trial, Level C cleared.";
         List<String> addressDetected = skillEngineService.detectResumeSkills(addressText);
-        assertFalse(addressDetected.contains("C"), "Flat C, Block C, Sector C, Category C, Phase C must NOT detect C language");
+        assertFalse(addressDetected.contains("C"),
+                "Flat C, Block C, Sector C, Category C, Phase C must NOT detect C language");
 
         String progText = "Languages: C, C++, Python, Java.";
         List<String> progDetected = skillEngineService.detectResumeSkills(progText);
@@ -322,7 +327,8 @@ public class SkillEngineServiceTest {
         // Cloud: Point Cloud / Word Cloud must not detect Cloud Computing
         String nonCloudText = "Generated a 3D Point Cloud and visual Word Cloud for linguistic text analysis.";
         List<String> nonCloudDetected = skillEngineService.detectResumeSkills(nonCloudText);
-        assertFalse(nonCloudDetected.contains("Cloud Computing"), "Point Cloud and Word Cloud must NOT trigger Cloud Computing");
+        assertFalse(nonCloudDetected.contains("Cloud Computing"),
+                "Point Cloud and Word Cloud must NOT trigger Cloud Computing");
 
         String cloudText = "Hands-on experience with Cloud Computing, Cloud Technologies, and AWS.";
         List<String> cloudDetected = skillEngineService.detectResumeSkills(cloudText);
@@ -354,5 +360,238 @@ public class SkillEngineServiceTest {
         String iosText = "iOS developer experienced in Swift, SwiftUI, and Xcode.";
         List<String> iosDetected = skillEngineService.detectResumeSkills(iosText);
         assertTrue(iosDetected.contains("Swift"), "iOS Swift must be detected");
+    }
+
+    // ==========================================
+    // Contextual Evidence and False-Positive Prevention Tests
+    // ==========================================
+
+    @Test
+    @DisplayName("23. 'Other Interests' lines are excluded from skill detection")
+    void testOtherInterestsExcludedFromSkills() {
+        String resume = "SKILLS\n"
+                + "Programming Languages: Java, Python, SQL\n"
+                + "Databases: PostgreSQL\n"
+                + "Other Interests: Software Development | Artificial Intelligence and Machine Learning\n"
+                + "Interests & Hobbies: Listening to Music | Playing Piano";
+
+        List<String> detected = skillEngineService.detectResumeSkills(resume);
+
+        assertTrue(detected.contains("Java"));
+        assertTrue(detected.contains("Python"));
+        assertTrue(detected.contains("SQL"));
+        assertTrue(detected.contains("PostgreSQL") || detected.contains("SQL"));
+        assertFalse(detected.contains("Machine Learning"),
+                "Machine Learning in 'Other Interests' must NOT be detected");
+    }
+
+    @Test
+    @DisplayName("24. Certifications and Education sections are excluded from general skill detection")
+    void testCertificationsAndEducationExcludedFromSkills() {
+        String resume = "EDUCATION\n"
+                + "B.Tech in Computer Science Engineering, Indian Institute of Technology\n"
+                + "Grade: C in Chemistry\n\n"
+                + "CERTIFICATIONS\n"
+                + "Certification on Introduction to Generative AI Studio - Simplilearn, 2025\n"
+                + "Coursera Course: Foundations of Machine Learning\n\n"
+                + "PROJECTS\n"
+                + "Portfolio Website\n"
+                + "Technologies: React, CSS, HTML";
+
+        List<String> detected = skillEngineService.detectResumeSkills(resume);
+
+        assertTrue(detected.contains("React"));
+        assertTrue(detected.contains("CSS"));
+        assertTrue(detected.contains("HTML"));
+        assertFalse(detected.contains("Machine Learning"),
+                "Course title in Certifications must NOT be detected as a skill");
+        assertFalse(detected.contains("Generative AI"), "Cert title must NOT be detected as a skill");
+    }
+
+    @Test
+    @DisplayName("25. Legitimate skill detection in explicit skills section vs project tech stack")
+    void testLegitimateSkillsDetectionContexts() {
+        // Explicit SKILLS section: Machine Learning is declared as a skill
+        String resumeWithSkillsSection = "SKILLS\n"
+                + "Technical Competencies: Machine Learning, Deep Learning, Python, PyTorch";
+
+        List<String> detected1 = skillEngineService.detectResumeSkills(resumeWithSkillsSection);
+        assertTrue(detected1.contains("Machine Learning"));
+        assertTrue(detected1.contains("Deep Learning"));
+        assertTrue(detected1.contains("Python"));
+        assertTrue(detected1.contains("PyTorch"));
+
+        // Explicit Tech Stack line in PROJECTS
+        String resumeWithTechStack = "PROJECTS\n"
+                + "Predictive Modeling Engine\n"
+                + "Tech Stack: Machine Learning, Python, FastAPI\n"
+                + "Trained classification models on customer telemetry.";
+
+        List<String> detected2 = skillEngineService.detectResumeSkills(resumeWithTechStack);
+        assertTrue(detected2.contains("Machine Learning"));
+        assertTrue(detected2.contains("Python"));
+        assertTrue(detected2.contains("FastAPI"));
+    }
+
+    @Test
+    @DisplayName("26. Incidental mentions (interested in learning, seminar, workshop, hobby) are NOT detected as skills")
+    void testIncidentalMentionsNotDetectedAsSkills() {
+        String resume = "SUMMARY\n"
+                + "Software engineer proficient in Java and SQL. Interested in learning Python.\n"
+                + "Interested in learning Docker, and built REST APIs using Spring Boot.\n\n"
+                + "EXPERIENCE\n"
+                + "Developer Intern\n"
+                + "• Attended a seminar on AWS cloud architecture.\n"
+                + "• Participated in a workshop on Docker and Kubernetes.\n"
+                + "• Maintained MySQL databases and Git-based CI/CD workflows.\n\n"
+                + "SKILLS\n"
+                + "Languages: Java\n"
+                + "Hobby: Machine Learning\n"
+                + "Exposure to TensorFlow concepts";
+
+        List<String> detected = skillEngineService.detectResumeSkills(resume);
+
+        // Legitimate demonstrated skills MUST be detected
+        assertTrue(detected.contains("Java"));
+        assertTrue(detected.contains("SQL"));
+        assertTrue(detected.contains("Spring Boot"));
+        assertTrue(detected.contains("REST API"));
+        assertTrue(detected.contains("MySQL"));
+        assertTrue(detected.contains("Git"));
+        assertTrue(detected.contains("CI/CD"));
+
+        // Incidental mentions MUST NOT be detected
+        assertFalse(detected.contains("Python"), "'Interested in learning Python' must NOT become a skill");
+        assertFalse(detected.contains("AWS"), "'Attended a seminar on AWS' must NOT become a skill");
+        assertFalse(detected.contains("Docker"), "'Participated in a workshop on Docker' must NOT become a skill");
+        assertFalse(detected.contains("Kubernetes"), "'workshop on Kubernetes' must NOT become a skill");
+        assertFalse(detected.contains("Machine Learning"), "'Hobby: Machine Learning' must NOT become a skill");
+        assertFalse(detected.contains("TensorFlow"), "'Exposure to TensorFlow' must NOT become a skill");
+    }
+
+    @Test
+    @DisplayName("27. Legitimate skill evidence collected independently from Skills, Projects, Experience, Summary, and Education coursework")
+    void testSkillEvidencePerSection() {
+        assertTrue(skillEngineService.detectResumeSkills("SKILLS\nJava").contains("Java"));
+        assertTrue(skillEngineService
+                .detectResumeSkills("PROJECTS\nInventory App\nBuilt REST APIs using Spring Boot and React.")
+                .containsAll(List.of("REST API", "Spring Boot", "React")));
+        assertTrue(skillEngineService
+                .detectResumeSkills("EXPERIENCE\nBackend Intern\n• Maintained MySQL databases and Git workflows.")
+                .containsAll(List.of("MySQL", "Git")));
+        assertTrue(skillEngineService.detectResumeSkills("SUMMARY\nExperienced with Docker and Kubernetes.")
+                .containsAll(List.of("Docker", "Kubernetes")));
+        assertTrue(skillEngineService
+                .detectResumeSkills("EDUCATION\nB.Tech in Computer Science\nRelevant Coursework: Data Structures, SQL")
+                .containsAll(List.of("Data Structures", "SQL")));
+    }
+
+    @Test
+    @DisplayName("28. Inline hobby phrase does not leak into detected skills")
+    void testInlineHobbyPhraseExcluded() {
+        String text = "SKILLS\nJava, SQL\nMy hobbies include Python and React scripting.";
+        List<String> detected = skillEngineService.detectResumeSkills(text);
+        assertTrue(detected.contains("Java"));
+        assertTrue(detected.contains("SQL"));
+        assertFalse(detected.contains("Python"));
+        assertFalse(detected.contains("React"));
+    }
+
+    @Test
+    @DisplayName("29. Extended incidental phrases are excluded without stripping genuine evidence on the same sentence")
+    void testExtendedIncidentalPhrasesAndMixedSentences() {
+        String resume = "SUMMARY\n"
+                + "Seeking a role involving Machine Learning.\n"
+                + "With a passion for Python.\n"
+                + "With an interest in AWS.\n"
+                + "Currently learning Python.\n"
+                + "Planning to learn AWS.\n"
+                + "Passionate about Machine Learning.\n"
+                + "Familiar with Docker.\n"
+                + "Watched a webinar on React.\n"
+                + "Took a course in Python.\n"
+                + "Completed a seminar on AWS.\n"
+                + "Exposure to AWS, proficient in Java and Spring Boot.\n"
+                + "Interested in learning Docker, but developed applications using Spring Boot.\n\n"
+                + "EXPERIENCE\n"
+                + "Software Engineer\n"
+                + "• Attended a workshop on Docker and built REST APIs.";
+
+        List<String> detected = skillEngineService.detectResumeSkills(resume);
+
+        assertTrue(detected.contains("Java"), "Java must survive mixed incidental sentence");
+        assertTrue(detected.contains("Spring Boot"), "Spring Boot must survive mixed incidental sentence");
+        assertTrue(detected.contains("REST API"), "REST API must survive 'workshop on Docker and built REST APIs'");
+
+        assertFalse(detected.contains("Python"), "Incidental Python mentions must NOT be detected");
+        assertFalse(detected.contains("AWS"), "Incidental AWS mentions must NOT be detected");
+        assertFalse(detected.contains("Docker"), "Incidental Docker mentions must NOT be detected");
+        assertFalse(detected.contains("Machine Learning"), "Seeking/passionate Machine Learning must NOT be detected");
+        assertFalse(detected.contains("React"), "Watched webinar on React must NOT be detected");
+    }
+
+    @Test
+    @DisplayName("30. Natural project/experience phrasing supported while generic metadata and header prose are excluded")
+    void testNaturalProjectPhasingAndMetadataFiltering() {
+        String resume = "Alex Rivera\n"
+                + "Seeking a role involving Machine Learning and Cloud Computing.\n\n"
+                + "PROJECTS\n"
+                + "Order API: Java, Spring Boot\n"
+                + "Frontend Portal | Cloud Team | 2024\n"
+                + "Analytics Tool (AWS Workshop)\n"
+                + "Internal Dashboard (C level)\n"
+                + "Duration: 6 months (Kubernetes)\n"
+                + "• Worked on React frontend.\n"
+                + "• Developed a REST API using Spring Boot.\n\n"
+                + "EDUCATION\n"
+                + "B.Tech in Computer Science\n"
+                + "Specialization: Machine Learning\n"
+                + "Courses: Foundations of Deep Learning\n"
+                + "Relevant Coursework: Data Structures, SQL";
+
+        List<String> detected = skillEngineService.detectResumeSkills(resume);
+
+        // Genuine evidence
+        assertTrue(detected.contains("Java"));
+        assertTrue(detected.contains("Spring Boot"));
+        assertTrue(detected.contains("React"));
+        assertTrue(detected.contains("REST API"));
+        assertTrue(detected.contains("Data Structures"));
+        assertTrue(detected.contains("SQL"));
+
+        // Non-evidence metadata, header prose, and unpracticed education labels
+        assertFalse(detected.contains("Machine Learning"), "Header seeking / Specialization must NOT be detected");
+        assertFalse(detected.contains("Cloud Computing"), "Header seeking / Cloud Team must NOT be detected");
+        assertFalse(detected.contains("AWS"), "AWS Workshop parenthetical must NOT be detected");
+        assertFalse(detected.contains("C"), "C level parenthetical must NOT be detected");
+        assertFalse(detected.contains("Kubernetes"), "Duration metadata line must NOT be detected");
+        assertFalse(detected.contains("Deep Learning"), "Courses: title must NOT be detected as demonstrated skill");
+    }
+
+    @Test
+    @DisplayName("31. Unstructured resume fallback excludes incidental/course/seeking prose while preserving demonstrated skills")
+    void testUnstructuredResumeConservativeEvidence() {
+        String unstructured = "Interested in learning Python.\n"
+                + "Completed a course in Machine Learning.\n"
+                + "Seeking a role involving AWS.\n"
+                + "Read an article on Docker and Kubernetes.\n"
+                + "Developed REST APIs using Spring Boot.\n"
+                + "Built a React frontend.\n"
+                + "Tech Stack: MySQL, Git";
+
+        List<String> detected = skillEngineService.detectResumeSkills(unstructured);
+
+        assertTrue(detected.contains("REST API"), "Developed REST APIs must be detected");
+        assertTrue(detected.contains("Spring Boot"), "using Spring Boot must be detected");
+        assertTrue(detected.contains("React"), "Built a React frontend must be detected");
+        assertTrue(detected.contains("MySQL"), "Labeled Tech Stack must be detected");
+        assertTrue(detected.contains("Git"), "Labeled Tech Stack must be detected");
+
+        assertFalse(detected.contains("Python"), "'Interested in learning Python.' must NOT be detected");
+        assertFalse(detected.contains("Machine Learning"),
+                "'Completed a course in Machine Learning.' must NOT be detected");
+        assertFalse(detected.contains("AWS"), "'Seeking a role involving AWS.' must NOT be detected");
+        assertFalse(detected.contains("Docker"), "Arbitrary prose must NOT be detected");
+        assertFalse(detected.contains("Kubernetes"), "Arbitrary prose must NOT be detected");
     }
 }

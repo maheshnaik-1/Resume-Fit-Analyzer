@@ -4,14 +4,12 @@ import com.resumeanalyzer.catalog.RoleCatalog;
 import com.resumeanalyzer.dto.RoleMatchDto;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -19,15 +17,19 @@ public class RoleMatchingService {
 
     public static final int DEFAULT_TOP_N = 3;
 
+    private final SkillEngineService skillEngineService;
+    private final AtsScoringService atsScoringService;
+
+    public RoleMatchingService(SkillEngineService skillEngineService, AtsScoringService atsScoringService) {
+        this.skillEngineService = Objects.requireNonNull(skillEngineService, "skillEngineService must not be null");
+        this.atsScoringService = Objects.requireNonNull(atsScoringService, "atsScoringService must not be null");
+    }
+
     public List<RoleMatchDto> matchRoles(List<String> detectedSkills) {
         return matchRoles(detectedSkills, DEFAULT_TOP_N);
     }
 
     public List<RoleMatchDto> matchRoles(List<String> detectedSkills, int topN) {
-        Set<String> detectedSet = (detectedSkills != null)
-                ? new HashSet<>(detectedSkills)
-                : Collections.emptySet();
-
         List<RoleMatchDto> scoredRoles = new ArrayList<>();
 
         for (Map.Entry<String, List<String>> entry : RoleCatalog.ROLE_SKILLS.entrySet()) {
@@ -38,13 +40,9 @@ public class RoleMatchingService {
                 continue;
             }
 
-            Set<String> reqSet = new HashSet<>(requiredSkills);
-            long overlapCount = reqSet.stream().filter(detectedSet::contains).count();
-
-            double rawPercentage = ((double) overlapCount / (double) reqSet.size()) * 100.0;
-            double matchScore = BigDecimal.valueOf(rawPercentage)
-                    .setScale(2, RoundingMode.HALF_EVEN)
-                    .doubleValue();
+            List<String> uniqueRequired = new ArrayList<>(new LinkedHashSet<>(requiredSkills));
+            List<String> matchedSkills = skillEngineService.calculateMatchedSkills(uniqueRequired, detectedSkills);
+            double matchScore = atsScoringService.calculateRoleMatchPercentage(matchedSkills.size(), uniqueRequired.size());
 
             scoredRoles.add(new RoleMatchDto(role, matchScore));
         }

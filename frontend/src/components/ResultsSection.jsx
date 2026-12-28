@@ -415,7 +415,7 @@ function ResultsSection({
                         <div className="modern-list">
                             {(result.top_matches || []).length > 0 ? (
                                 result.top_matches.map((match, index) => {
-                                    const matchScore = match.match_score ?? match.confidence ?? 0;
+                                    const matchScore = match.match_score ?? match.matchScore ?? match.confidence ?? 0;
                                     return (
                                         <div
                                             key={index}

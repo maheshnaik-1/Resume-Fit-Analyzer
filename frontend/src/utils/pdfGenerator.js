@@ -230,7 +230,7 @@ export function generatePDF(result) {
     const careerMatches = result.top_matches || [];
 
     careerMatches.forEach((match, index) => {
-        const score = match.match_score ?? match.confidence ?? 0;
+        const score = match.match_score ?? match.matchScore ?? match.confidence ?? 0;
         doc.text(
             `${index + 1}. ${match.role} (${score}% match)`,
             18,

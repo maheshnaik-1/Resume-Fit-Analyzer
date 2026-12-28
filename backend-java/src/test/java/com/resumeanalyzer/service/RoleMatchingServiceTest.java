@@ -19,12 +19,19 @@ public class RoleMatchingServiceTest {
 
     @BeforeEach
     void setUp() {
-        roleMatchingService = new RoleMatchingService();
+        roleMatchingService = new RoleMatchingService(new SkillEngineService(), new AtsScoringService());
     }
 
     // ==========================================
     // 1. Role Catalog Verification
     // ==========================================
+
+    @Test
+    @DisplayName("Constructor injection rejects null dependencies instead of silently creating unmanaged objects")
+    void testConstructorRejectsNullDependencies() {
+        assertThrows(NullPointerException.class, () -> new RoleMatchingService(null, new AtsScoringService()));
+        assertThrows(NullPointerException.class, () -> new RoleMatchingService(new SkillEngineService(), null));
+    }
 
     @Test
     @DisplayName("1. Verify exact 18 roles, exact role names, skill lists, and catalog ordering")

@@ -1,5 +1,6 @@
 package com.resumeanalyzer.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Objects;
 
 public class RoleMatchDto {
@@ -22,11 +23,23 @@ public class RoleMatchDto {
         this.role = role;
     }
 
+    @JsonProperty("match_score")
     public double getMatchScore() {
         return matchScore;
     }
 
+    @JsonProperty("match_score")
     public void setMatchScore(double matchScore) {
+        this.matchScore = matchScore;
+    }
+
+    @JsonProperty("matchScore")
+    public double getMatchScoreCamel() {
+        return matchScore;
+    }
+
+    @JsonProperty("matchScore")
+    public void setMatchScoreCamel(double matchScore) {
         this.matchScore = matchScore;
     }
 

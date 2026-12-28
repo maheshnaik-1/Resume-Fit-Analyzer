@@ -420,7 +420,9 @@ public class ResumeExtractionAccuracyRegressionTest {
         assertTrue(edu.get(0).contains("Madanapalle Institute of Technology & Science"));
         assertTrue(edu.get(0).contains("CGPA: 8.6"));
         assertTrue(edu.get(1).contains("Intermediate"));
+        assertTrue(edu.get(1).contains("Narayana Jr College"));
         assertTrue(edu.get(2).contains("Matriculation"));
+        assertTrue(edu.get(2).contains("Sri Saraswathi Vidyanikethan EM High School"), "Expected Sri Saraswathi Vidyanikethan EM High School but got: " + edu.get(2));
         assertFalse(edu.stream().anyMatch(e -> e.startsWith("B.E.")));
 
         List<String> proj = parserService.extractProjects(text);
@@ -433,6 +435,42 @@ public class ResumeExtractionAccuracyRegressionTest {
         assertTrue(certs.get(1).contains("Introduction to Generative AI Studio"));
         assertFalse(certs.stream().anyMatch(c -> c.toLowerCase().contains("august 2025")));
         assertFalse(certs.stream().anyMatch(c -> c.toLowerCase().contains("extra curricular")));
+
+        List<String> skills = skillEngineService.detectResumeSkills(text);
+        assertTrue(skills.contains("Java"));
+        assertTrue(skills.contains("React"));
+        assertTrue(skills.contains("Spring Boot"));
+        assertTrue(skills.contains("JavaScript"));
+        assertTrue(skills.contains("MySQL"));
+        assertTrue(skills.contains("C"));
+        assertTrue(skills.contains("Communication"));
+        assertFalse(skills.contains("Machine Learning"), "Machine Learning in 'Other Interests' must NOT be detected as a skill");
+    }
+
+    @Test
+    @DisplayName("Verify Optional Local Mansoor PDF Education Extraction (skipped if file absent)")
+    void testOptionalMansoorPdfEducationExtractionIfPresent() throws Exception {
+        java.io.File file = new java.io.File("C:/Users/DELL/Downloads/Mansoor_Resume_2K26-2.pdf");
+        assumeTrue(file.exists(), "Local PDF test skipped because file is not present on this machine: " + file.getAbsolutePath());
+
+        byte[] bytes = java.nio.file.Files.readAllBytes(file.toPath());
+        PdfExtractorService pdfExtractor = new PdfExtractorService();
+        String text = pdfExtractor.extractText("Mansoor_Resume_2K26-2.pdf", bytes);
+
+        List<String> edu = parserService.extractEducation(text);
+        assertEquals(3, edu.size());
+        assertTrue(edu.get(0).contains("B.Tech"));
+        assertTrue(edu.get(0).contains("Madanapalle Institute of Technology & Science"));
+        assertTrue(edu.get(0).contains("2024-2028"));
+        assertTrue(edu.get(0).contains("CGPA: 8.9"));
+        assertTrue(edu.get(1).contains("Intermediate"));
+        assertTrue(edu.get(1).contains("Sri Chaithanya Jr College"));
+        assertTrue(edu.get(1).contains("2021-2023"));
+        assertTrue(edu.get(1).contains("96.6%"));
+        assertTrue(edu.get(2).contains("Matriculation"));
+        assertTrue(edu.get(2).contains("ZPHS(Boys) High School"), "Expected ZPHS(Boys) High School but got: " + edu.get(2));
+        assertTrue(edu.get(2).contains("2020-2021"));
+        assertTrue(edu.get(2).contains("98.2%"));
     }
 
     @Test
@@ -454,7 +492,9 @@ public class ResumeExtractionAccuracyRegressionTest {
             assertTrue(edu.get(0).contains("Madanapalle Institute of Technology & Science"));
             assertTrue(edu.get(0).contains("CGPA: 8.6"));
             assertTrue(edu.get(1).contains("Intermediate"));
+            assertTrue(edu.get(1).contains("Narayana Jr College"));
             assertTrue(edu.get(2).contains("Matriculation"));
+            assertTrue(edu.get(2).contains("Sri Saraswathi Vidyanikethan EM High School"));
             assertFalse(edu.stream().anyMatch(e -> e.startsWith("B.E.")));
 
             List<String> proj = parserService.extractProjects(text);
@@ -467,6 +507,16 @@ public class ResumeExtractionAccuracyRegressionTest {
             assertTrue(certs.get(1).contains("Introduction to Generative AI Studio"));
             assertFalse(certs.stream().anyMatch(c -> c.toLowerCase().contains("august 2025")));
             assertFalse(certs.stream().anyMatch(c -> c.toLowerCase().contains("extra curricular")));
+
+            List<String> skills = skillEngineService.detectResumeSkills(text);
+            assertTrue(skills.contains("Java"));
+            assertTrue(skills.contains("React"));
+            assertTrue(skills.contains("Spring Boot"));
+            assertTrue(skills.contains("JavaScript"));
+            assertTrue(skills.contains("MySQL"));
+            assertTrue(skills.contains("C"));
+            assertTrue(skills.contains("Communication"));
+            assertFalse(skills.contains("Machine Learning"), "Machine Learning in 'Other Interests' must NOT be detected as a skill");
         }
     }
 }

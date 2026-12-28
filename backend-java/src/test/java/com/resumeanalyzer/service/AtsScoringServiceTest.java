@@ -21,17 +21,16 @@ public class AtsScoringServiceTest {
     }
 
     // ==========================================
-    // 1. Component Weights Verification
+    // 1. Option B Identity Verification
     // ==========================================
 
     @Test
-    @DisplayName("1. Verify exact V1.0 component weights: 70% Skills, 15% Projects, 10% Education, 5% Certifications")
-    void testExactComponentWeights() {
-        assertEquals(0.70, AtsScoringService.WEIGHT_SKILLS, 0.0001);
-        assertEquals(0.15, AtsScoringService.WEIGHT_PROJECTS, 0.0001);
-        assertEquals(0.10, AtsScoringService.WEIGHT_EDUCATION, 0.0001);
-        assertEquals(0.05, AtsScoringService.WEIGHT_CERTIFICATIONS, 0.0001);
-        assertEquals(1.00, AtsScoringService.WEIGHT_SKILLS + AtsScoringService.WEIGHT_PROJECTS + AtsScoringService.WEIGHT_EDUCATION + AtsScoringService.WEIGHT_CERTIFICATIONS, 0.0001);
+    @DisplayName("1. Option B: calculateFinalAtsScore equals calculateRoleMatchPercentage")
+    void testFinalAtsEqualsRoleMatchPercentage() {
+        assertEquals(scoringService.calculateRoleMatchPercentage(0, 6), scoringService.calculateFinalAtsScore(0, 6), 0.0001);
+        assertEquals(scoringService.calculateRoleMatchPercentage(3, 8), scoringService.calculateFinalAtsScore(3, 8), 0.0001);
+        assertEquals(scoringService.calculateRoleMatchPercentage(5, 6), scoringService.calculateFinalAtsScore(5, 6), 0.0001);
+        assertEquals(scoringService.calculateRoleMatchPercentage(6, 6), scoringService.calculateFinalAtsScore(6, 6), 0.0001);
     }
 
     // ==========================================
@@ -66,19 +65,10 @@ public class AtsScoringServiceTest {
     @Test
     @DisplayName("2B. Skills score exact .5 boundary parity with Python round() (ROUND_HALF_EVEN)")
     void testSkillsScoreHalfEvenRoundingParity() {
-        // 1/40 = 2.5% -> rounds to nearest even integer 2
         assertEquals(2, scoringService.calculateSkillsScore(1, 40), "2.5 must round to 2");
-
-        // 3/40 = 7.5% -> rounds to nearest even integer 8
         assertEquals(8, scoringService.calculateSkillsScore(3, 40), "7.5 must round to 8");
-
-        // 5/40 = 12.5% -> rounds to nearest even integer 12
         assertEquals(12, scoringService.calculateSkillsScore(5, 40), "12.5 must round to 12");
-
-        // 7/40 = 17.5% -> rounds to nearest even integer 18
         assertEquals(18, scoringService.calculateSkillsScore(7, 40), "17.5 must round to 18");
-
-        // 9/40 = 22.5% -> rounds to nearest even integer 22
         assertEquals(22, scoringService.calculateSkillsScore(9, 40), "22.5 must round to 22");
     }
 
@@ -127,42 +117,33 @@ public class AtsScoringServiceTest {
     }
 
     // ==========================================
-    // 6. Final Weighted ATS Score Tests
+    // 6. V2.0 Deterministic Job-Match ATS Score Tests
     // ==========================================
 
     @Test
-    @DisplayName("6. Final ATS score: weighted sum and 2-decimal precision rounding with ROUND_HALF_EVEN")
+    @DisplayName("6. Final ATS score: (matched / required) * 100 with 2-decimal precision rounding (ROUND_HALF_EVEN)")
     void testCalculateFinalAtsScore() {
         // Boundary extremes
-        assertEquals(0.0, scoringService.calculateFinalAtsScore(0, 0, 0, 0), 0.001);
-        assertEquals(100.0, scoringService.calculateFinalAtsScore(100, 100, 100, 100), 0.001);
+        assertEquals(0.0, scoringService.calculateFinalAtsScore(0, 0), 0.001);
+        assertEquals(0.0, scoringService.calculateFinalAtsScore(0, 5), 0.001);
+        assertEquals(100.0, scoringService.calculateFinalAtsScore(5, 5), 0.001);
 
-        // Mixed realistic combinations matching Python V1.0 arithmetic
-        // Case 1: 85 * 0.70 (59.5) + 50 * 0.15 (7.5) + 100 * 0.10 (10.0) + 75 * 0.05 (3.75) = 80.75
-        assertEquals(80.75, scoringService.calculateFinalAtsScore(85, 50, 100, 75), 0.001);
+        // Requirement: 2 of 5 required skills = 40% ATS score
+        assertEquals(40.0, scoringService.calculateFinalAtsScore(2, 5), 0.001);
 
-        // Case 2: 33 * 0.70 (23.1) + 50 * 0.15 (7.5) + 0 * 0.10 (0.0) + 50 * 0.05 (2.5) = 33.10
-        assertEquals(33.1, scoringService.calculateFinalAtsScore(33, 50, 0, 50), 0.001);
+        // Non-integer percentages with 2-decimal rounding
+        assertEquals(33.33, scoringService.calculateFinalAtsScore(1, 3), 0.001);
+        assertEquals(66.67, scoringService.calculateFinalAtsScore(2, 3), 0.001);
+        assertEquals(83.33, scoringService.calculateFinalAtsScore(5, 6), 0.001);
 
-        // Case 3: 67 * 0.70 (46.9) + 75 * 0.15 (11.25) + 100 * 0.10 (10.0) + 100 * 0.05 (5.0) = 73.15
-        assertEquals(73.15, scoringService.calculateFinalAtsScore(67, 75, 100, 100), 0.001);
-
-        // Case 4: Only education: 0 + 0 + 100*0.10 + 0 = 10.0
-        assertEquals(10.0, scoringService.calculateFinalAtsScore(0, 0, 100, 0), 0.001);
-
-        // Case 5: Only projects: 0 + 100*0.15 + 0 + 0 = 15.0
-        assertEquals(15.0, scoringService.calculateFinalAtsScore(0, 100, 0, 0), 0.001);
-
-        // Case 6: Only certifications: 0 + 0 + 0 + 100*0.05 = 5.0
-        assertEquals(5.0, scoringService.calculateFinalAtsScore(0, 0, 0, 100), 0.001);
+        // Clamping to 0 - 100
+        assertEquals(100.0, scoringService.calculateFinalAtsScore(10, 5), 0.001);
+        assertEquals(0.0, scoringService.calculateFinalAtsScore(-2, 5), 0.001);
     }
 
     @Test
     @DisplayName("6B. Final ATS score half-cent boundary tests (ROUND_HALF_EVEN)")
     void testFinalAtsScoreHalfEvenRounding() {
-        // Direct test of exact half-cent boundary rounding matching Python 3 round(x, 2)
-        // 65.125 -> 65.12 (rounds down to even hundredth)
-        // 65.135 -> 65.14 (rounds up to even hundredth)
         assertEquals(65.12, java.math.BigDecimal.valueOf(65.125).setScale(2, java.math.RoundingMode.HALF_EVEN).doubleValue(), 0.0001);
         assertEquals(65.14, java.math.BigDecimal.valueOf(65.135).setScale(2, java.math.RoundingMode.HALF_EVEN).doubleValue(), 0.0001);
     }
@@ -172,19 +153,19 @@ public class AtsScoringServiceTest {
     // ==========================================
 
     @Test
-    @DisplayName("7. Composite calculateAtsScore derives component counts and builds complete result DTO")
+    @DisplayName("7. Composite calculateAtsScore derives job-match score and builds complete result DTO")
     void testCompositeCalculateAtsScore() {
         List<String> matched = List.of("Java", "Spring Boot", "AWS");
-        List<String> job = List.of("Java", "Spring Boot", "AWS", "Docker"); // 3/4 = 75% skills score
+        List<String> job = List.of("Java", "Spring Boot", "AWS", "Docker"); // 3/4 = 75.0% ATS match score
         List<String> projects = List.of("1 Project Detected"); // count 1 -> 50 projects score
         List<String> education = List.of("B.Tech", "Computer Science"); // non-empty -> 100 education score
         List<String> certs = List.of("AWS", "Java Programming"); // 2 certs -> 75 cert score
 
-        // Expected: 75 * 0.70 (52.5) + 50 * 0.15 (7.5) + 100 * 0.10 (10.0) + 75 * 0.05 (3.75) = 73.75
+        // V2.0 Formula: ATS Score = (3 / 4) * 100 = 75.0%
         AtsCalculationResultDto result = scoringService.calculateAtsScore(matched, job, projects, education, certs);
 
         assertNotNull(result);
-        assertEquals(73.75, result.getAtsScore(), 0.001);
+        assertEquals(75.0, result.getAtsScore(), 0.001);
 
         ScoreBreakdownDto breakdown = result.getScoreBreakdown();
         assertNotNull(breakdown);
@@ -192,6 +173,80 @@ public class AtsScoringServiceTest {
         assertEquals(50, breakdown.getProjects());
         assertEquals(100, breakdown.getEducation());
         assertEquals(75, breakdown.getCertifications());
+    }
+
+    @Test
+    @DisplayName("7B. Projects, education, and certifications alone cannot increase the job-match ATS score")
+    void testProjectsEducationCertsAloneDoNotIncreaseAtsScore() {
+        // Candidate has 0 matching skills, but 3 projects, Stanford degree, and 3 certifications
+        List<String> matched = Collections.emptyList();
+        List<String> job = List.of("Java", "Spring Boot", "SQL", "Docker", "Git");
+        List<String> projects = List.of("Project 1", "Project 2", "Project 3");
+        List<String> education = List.of("Ph.D. in Physics, Stanford University");
+        List<String> certs = List.of("Cert 1", "Cert 2", "Cert 3");
+
+        AtsCalculationResultDto result = scoringService.calculateAtsScore(matched, job, projects, education, certs);
+
+        // ATS score must be strictly 0.0% because 0 required skills matched
+        assertEquals(0.0, result.getAtsScore(), 0.001);
+
+        // Section breakdown preserves separate section health information
+        assertEquals(0, result.getScoreBreakdown().getSkills());
+        assertEquals(100, result.getScoreBreakdown().getProjects());
+        assertEquals(100, result.getScoreBreakdown().getEducation());
+        assertEquals(100, result.getScoreBreakdown().getCertifications());
+    }
+
+    @Test
+    @DisplayName("7C. 2 of 5 required skills produces exactly 40% ATS score")
+    void testTwoOfFiveRequiredSkillsEqualsFortyPercent() {
+        List<String> matched = List.of("Java", "Spring Boot");
+        List<String> job = List.of("Java", "Spring Boot", "SQL", "Docker", "Git");
+
+        AtsCalculationResultDto result = scoringService.calculateAtsScore(
+                matched, job, Collections.emptyList(), Collections.emptyList(), Collections.emptyList()
+        );
+
+        assertEquals(40.0, result.getAtsScore(), 0.001);
+    }
+
+    @Test
+    @DisplayName("7D. 5 of 6 required skills produces 83.33% ATS Score regardless of projects, education, or certifications")
+    void testFiveOfSixEqualsEightyThreePointThreeThreeIgnoringOtherSections() {
+        List<String> matched = List.of("React", "HTML", "CSS", "JavaScript", "Git");
+        List<String> job = List.of("React", "HTML", "CSS", "JavaScript", "Bootstrap", "Git");
+
+        AtsCalculationResultDto bare = scoringService.calculateAtsScore(
+                matched, job, Collections.emptyList(), Collections.emptyList(), Collections.emptyList()
+        );
+        AtsCalculationResultDto rich = scoringService.calculateAtsScore(
+                matched, job,
+                List.of("P1", "P2", "P3"),
+                List.of("B.Tech", "M.Tech"),
+                List.of("C1", "C2", "C3")
+        );
+
+        double roleMatch = scoringService.calculateRoleMatchPercentage(matched.size(), job.size());
+        assertEquals(83.33, roleMatch, 0.001);
+        assertEquals(83.33, bare.getAtsScore(), 0.001);
+        assertEquals(83.33, rich.getAtsScore(), 0.001);
+        assertEquals(roleMatch, rich.getAtsScore(), 0.001);
+    }
+
+    @Test
+    @DisplayName("7E. Duplicate required job skills and duplicate/extraneous matched skills produce identical deduplicated score")
+    void testDuplicateJobSkillsHandledConsistently() {
+        List<String> jobWithDupes = List.of("Java", "Java", "Spring Boot", "SQL", "Docker", "Git", "SQL");
+        List<String> matchedWithDupes = List.of("Java", "Java", "Spring Boot", "Photoshop");
+
+        // Unique required = 5 (Java, Spring Boot, SQL, Docker, Git); unique matched required = 2 (Java, Spring Boot) -> 40.0%
+        AtsCalculationResultDto result = scoringService.calculateAtsScore(
+                matchedWithDupes, jobWithDupes, Collections.emptyList(), Collections.emptyList(), Collections.emptyList()
+        );
+
+        assertEquals(40.0, result.getAtsScore(), 0.001);
+        assertEquals(40, result.getScoreBreakdown().getSkills());
+        assertEquals(scoringService.calculateRoleMatchPercentage(2, 5), result.getAtsScore(), 0.001);
     }
 
     // ==========================================

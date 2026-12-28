@@ -90,6 +90,64 @@ public class ResumeSectionParserServiceTest {
     }
 
     @Test
+    @DisplayName("Education: Multi-line wrapped institution with pipe delimiter and continuation")
+    void testEducationWrappedInstitutionWithDelimiter() {
+        String text = "EDUCATION\n"
+                + "Matriculation (SSC) | Sri Saraswathi Vidyanikethan\n"
+                + "EM High School, Anantapur District, Andhra Pradesh\n"
+                + "Session: 2021-2022 | Percentage: 86.66%";
+
+        List<String> edu = parserService.extractEducation(text);
+        assertEquals(1, edu.size());
+        assertTrue(edu.get(0).contains("Matriculation"));
+        assertTrue(edu.get(0).contains("Sri Saraswathi Vidyanikethan EM High School"));
+        assertTrue(edu.get(0).contains("2021-2022"));
+        assertTrue(edu.get(0).contains("86.66%"));
+    }
+
+    @Test
+    @DisplayName("Education: Institution-first layout does not steal institutions across records")
+    void testEducationInstitutionFirstLayoutNoStealing() {
+        String text = "EDUCATION\n"
+                + "Stanford University\n"
+                + "B.S. in Computer Science (2018 - 2022)\n\n"
+                + "National Institute of Technology, Trichy\n"
+                + "B.Tech in Electrical Engineering (2014 - 2018)";
+
+        List<String> edu = parserService.extractEducation(text);
+        assertEquals(2, edu.size(), "Must detect exactly 2 records");
+
+        // Record 0 (B.S. at Stanford)
+        assertTrue(edu.get(0).contains("B.S."));
+        assertTrue(edu.get(0).contains("Stanford University"), "Stanford must belong to B.S., not stole by B.Tech");
+        assertTrue(edu.get(0).contains("Computer Science"));
+        assertTrue(edu.get(0).contains("2018 - 2022"));
+
+        // Record 1 (B.Tech at NIT Trichy)
+        assertTrue(edu.get(1).contains("B.Tech"));
+        assertTrue(edu.get(1).contains("National Institute of Technology") || edu.get(1).contains("NIT Trichy"), "NIT must belong to B.Tech");
+        assertTrue(edu.get(1).contains("Electrical Engineering"));
+        assertTrue(edu.get(1).contains("2014 - 2018"));
+    }
+
+    @Test
+    @DisplayName("Education: Multi-line institution with ampersand continuation (& Science)")
+    void testEducationMultiLineInstitutionWithAmpersandContinuation() {
+        String text = "EDUCATION\n"
+                + "Bachelors of Technology in Computer Science Engineering | Madanapalle Institute of Technology\n"
+                + "& Science, Kadiri Road, Andhra Pradesh\n"
+                + "Session: 2024-2028 | Score: 8.6 CGPA";
+
+        List<String> edu = parserService.extractEducation(text);
+        assertEquals(1, edu.size());
+        assertTrue(edu.get(0).contains("B.Tech"));
+        assertTrue(edu.get(0).contains("Computer Science Engineering"));
+        assertTrue(edu.get(0).contains("Madanapalle Institute of Technology & Science"));
+        assertTrue(edu.get(0).contains("2024-2028"));
+        assertTrue(edu.get(0).contains("CGPA: 8.6"));
+    }
+
+    @Test
     @DisplayName("Education: Empty or null text returns empty list")
     void testEducationEmptyText() {
         assertTrue(parserService.extractEducation(null).isEmpty());
@@ -708,5 +766,322 @@ public class ResumeSectionParserServiceTest {
         assertFalse(projects.stream().anyMatch(p -> p.toLowerCase().startsWith("integrated")), "Integrated description must NOT be extracted");
         assertFalse(projects.stream().anyMatch(p -> p.toLowerCase().startsWith("simulated")), "Simulated description must NOT be extracted");
         assertFalse(projects.stream().anyMatch(p -> p.toLowerCase().startsWith("designed")), "Designed description must NOT be extracted");
+    }
+
+    @Test
+    @DisplayName("Education: Matriculation with degree/score on line 1 and institution on line 2 (Friend's resume layout)")
+    void testFriendResumeMatriculationLineLayout() {
+        String resume = "EDUCATION\n"
+                + "B.Tech in Computer Science Engineering (2020 - 2024) | CGPA: 8.5\n"
+                + "JNTU College of Engineering\n\n"
+                + "Intermediate (2018 - 2020) - 95.4%\n"
+                + "Sri Chaitanya Junior College\n\n"
+                + "Matriculation (2020-2021) - 98.2%\n"
+                + "St. Ann's English Medium School, Guntur";
+
+        List<String> edu = parserService.extractEducation(resume);
+
+        assertEquals(3, edu.size(), "Should extract all 3 qualifications without missing or cross-stealing institutions");
+
+        // Degree 1
+        assertTrue(edu.get(0).contains("B.Tech"));
+        assertTrue(edu.get(0).contains("JNTU College of Engineering"));
+        assertTrue(edu.get(0).contains("2020 - 2024"));
+        assertTrue(edu.get(0).contains("CGPA: 8.5"));
+
+        // Degree 2
+        assertTrue(edu.get(1).contains("Intermediate"));
+        assertTrue(edu.get(1).contains("Sri Chaitanya Junior College"));
+        assertTrue(edu.get(1).contains("2018 - 2020"));
+        assertTrue(edu.get(1).contains("95.4%"));
+
+        // Degree 3: Matriculation must preserve its own institution
+        assertTrue(edu.get(2).contains("Matriculation"));
+        assertTrue(edu.get(2).contains("St. Ann's English Medium School"));
+        assertTrue(edu.get(2).contains("2020-2021"));
+        assertTrue(edu.get(2).contains("98.2%"));
+    }
+
+    @Test
+    @DisplayName("Education: Indian institution variations (Vidyalaya, Convent, Polytechnic)")
+    void testIndianInstitutionVariations() {
+        String resume = "EDUCATION\n"
+                + "Government Polytechnic, Hyderabad\n"
+                + "Diploma in Mechanical Engineering (2019 - 2022) | 88%\n\n"
+                + "Kendriya Vidyalaya, Tirupati\n"
+                + "Class X (2018 - 2019) | 94%";
+
+        List<String> edu = parserService.extractEducation(resume);
+
+        assertEquals(2, edu.size());
+        assertTrue(edu.get(0).contains("Diploma"));
+        assertTrue(edu.get(0).contains("Government Polytechnic"));
+        assertTrue(edu.get(1).contains("Class X") || edu.get(1).contains("10th") || edu.get(1).contains("Matriculation"));
+        assertTrue(edu.get(1).contains("Kendriya Vidyalaya"));
+    }
+
+    @Test
+    @DisplayName("Education: Institution-first 3-tier layout keeps every institution with its own record")
+    void testInstitutionFirstThreeTierLayout() {
+        String resume = "EDUCATION\n"
+                + "Apex Institute of Engineering\n"
+                + "B.Tech in Information Technology (2021 - 2025) - CGPA: 8.8\n\n"
+                + "Modern Junior College\n"
+                + "Intermediate (2019 - 2021) - 93.5%\n\n"
+                + "Greenwood Public School\n"
+                + "Matriculation (2018 - 2019) - 96.4%";
+
+        List<String> edu = parserService.extractEducation(resume);
+        assertEquals(3, edu.size());
+        assertTrue(edu.get(0).contains("B.Tech") && edu.get(0).contains("Apex Institute of Engineering"));
+        assertTrue(edu.get(1).contains("Intermediate") && edu.get(1).contains("Modern Junior College"));
+        assertTrue(edu.get(2).contains("Matriculation") && edu.get(2).contains("Greenwood Public School"));
+    }
+
+    @Test
+    @DisplayName("Education: Wrapped/multiline institution names stay intact without cross-assignment")
+    void testWrappedMultilineInstitutionNames() {
+        String resume = "EDUCATION\n"
+                + "B.Tech in Mechanical Engineering (2020 - 2024) | CGPA: 8.4\n"
+                + "National Institute\n"
+                + "of Technology, Warangal\n"
+                + "Intermediate (2018 - 2020) - 91.2%\n"
+                + "Sunrise Junior\n"
+                + "College\n"
+                + "Matriculation (2017 - 2018) - 98.2%\n"
+                + "Oakridge English Medium\n"
+                + "High School";
+
+        List<String> edu = parserService.extractEducation(resume);
+        assertEquals(3, edu.size());
+        assertTrue(edu.get(0).contains("National Institute of Technology"), "Got: " + edu.get(0));
+        assertTrue(edu.get(1).contains("Sunrise Junior College"), "Got: " + edu.get(1));
+        assertTrue(edu.get(2).contains("Oakridge English Medium High School"), "Got: " + edu.get(2));
+        assertFalse(edu.get(1).contains("Oakridge"), "Must not cross-assign next school");
+    }
+
+    @Test
+    @DisplayName("Education: Missing institution is NOT fabricated and neighbors are NOT cross-assigned")
+    void testMissingInstitutionNotFabricatedOrCrossAssigned() {
+        String resume = "EDUCATION\n"
+                + "B.Tech in Computer Science, Harbor University (2020 - 2024) - CGPA: 8.2\n"
+                + "Intermediate (2018 - 2020) - 90.0%\n"
+                + "Matriculation (2017 - 2018) - 98.2%\n"
+                + "Pinecrest High School";
+
+        List<String> edu = parserService.extractEducation(resume);
+        assertEquals(3, edu.size());
+        assertTrue(edu.get(0).contains("Harbor University"));
+        assertFalse(edu.get(1).contains("Harbor University"), "Intermediate must not steal B.Tech institution: " + edu.get(1));
+        assertFalse(edu.get(1).contains("Pinecrest High School"), "Intermediate must not steal Matriculation school: " + edu.get(1));
+        assertTrue(edu.get(2).contains("Pinecrest High School"), "Matriculation must keep its own school: " + edu.get(2));
+
+        // Single record with genuinely missing institution
+        String singleMissing = "EDUCATION\nMatriculation (2020-2021) - 98.2%";
+        List<String> singleEdu = parserService.extractEducation(singleMissing);
+        assertEquals(1, singleEdu.size());
+        assertEquals("Matriculation (2020-2021) - 98.2%", singleEdu.get(0));
+    }
+
+    @Test
+    @DisplayName("Education: Single-line dash-separated institution after score cleans punctuation cleanly")
+    void testDashSeparatedInstitutionAfterScore() {
+        String resume = "EDUCATION\nMatriculation (2020-2021) - 98.2% - St. Mary's High School";
+        List<String> edu = parserService.extractEducation(resume);
+        assertEquals(1, edu.size());
+        assertTrue(edu.get(0).contains("Matriculation"));
+        assertTrue(edu.get(0).contains("St. Mary's High School"), "Got: " + edu.get(0));
+        assertFalse(edu.get(0).contains(", - St. Mary's"), "Should strip leading dash before school name: " + edu.get(0));
+    }
+
+    @Test
+    @DisplayName("Education: No blank line before wrapped institution of next record")
+    void testNoBlankLineWrappedInstitutionBelongsToNextRecord() {
+        String resume = "EDUCATION\n"
+                + "Intermediate, Metro Junior College (2020 - 2022) - 92.0%\n"
+                + "Meadowbrook Public\n"
+                + "School\n"
+                + "Matriculation (2019 - 2020) - 97.5%";
+
+        List<String> edu = parserService.extractEducation(resume);
+        assertEquals(2, edu.size());
+        assertTrue(edu.get(0).contains("Metro Junior College"), "Got: " + edu.get(0));
+        assertFalse(edu.get(0).contains("Meadowbrook"), "Must not leak next record's wrapped school: " + edu.get(0));
+        assertTrue(edu.get(1).contains("Meadowbrook Public School"), "Got: " + edu.get(1));
+    }
+
+    @Test
+    @DisplayName("Education: Unseparated degree-first college followed by institution-first school does not cross-assign")
+    void testUnseparatedCollegeThenSchoolInstitution() {
+        String resume = "EDUCATION\n"
+                + "B.Tech in Computer Science (2020 - 2024) - CGPA: 8.5\n"
+                + "Pinecrest High School\n"
+                + "Matriculation (2018 - 2019) - 98.2%";
+
+        List<String> edu = parserService.extractEducation(resume);
+        assertEquals(2, edu.size());
+        assertFalse(edu.get(0).contains("Pinecrest High School"), "B.Tech must NOT steal High School: " + edu.get(0));
+        assertTrue(edu.get(1).contains("Pinecrest High School"), "Matriculation must receive High School: " + edu.get(1));
+    }
+
+    @Test
+    @DisplayName("Education: Location, Honors, prose, and exam boards are NOT treated as or merged into institutions")
+    void testMetadataProseAndExamBoardsExcludedFromInstitutions() {
+        String resume = "EDUCATION\n"
+                + "B.Tech in Computer Science, Harbor University (2020 - 2024) - CGPA: 8.5\n"
+                + "Honors: Dean's List\n"
+                + "Location: Hyderabad\n"
+                + "Sunrise Junior College\n"
+                + "Intermediate (2018 - 2020) - 92.0%\n"
+                + "CBSE Board\n"
+                + "Attended XYZ School for coding camp\n"
+                + "Member of School Cricket Team\n"
+                + "Matriculation (2017 - 2018) - 96.0%";
+
+        List<String> edu = parserService.extractEducation(resume);
+        assertEquals(3, edu.size());
+        assertTrue(edu.get(0).contains("Harbor University"));
+        assertTrue(edu.get(1).contains("Sunrise Junior College"));
+        assertFalse(edu.get(1).contains("Location"), "Location must not merge into institution: " + edu.get(1));
+        assertFalse(edu.get(1).contains("Honors"), "Honors must not merge into institution: " + edu.get(1));
+        assertFalse(edu.get(2).contains("CBSE"), "Exam board must NOT be treated as institution: " + edu.get(2));
+        assertFalse(edu.get(2).contains("Attended"), "Prose with School must NOT be treated as institution: " + edu.get(2));
+        assertFalse(edu.get(2).contains("Cricket"), "Team prose must NOT be treated as institution: " + edu.get(2));
+    }
+
+    @Test
+    @DisplayName("Education: Legitimate institution beginning with 'The' is preserved while GPA/CGPA prefixes are cleaned")
+    void testThePrefixPreservedAndCgpaPrefixCleaned() {
+        String resume = "EDUCATION\n"
+                + "M.S. in Computer Science, The Ohio State University (2022 - 2024) - GPA: 3.9\n"
+                + "Matriculation 9.2 CGPA St. Mary's High School (2017 - 2018)";
+
+        List<String> edu = parserService.extractEducation(resume);
+        assertEquals(2, edu.size());
+        assertTrue(edu.get(0).contains("The Ohio State University"), "Must preserve leading 'The': " + edu.get(0));
+        assertTrue(edu.get(1).contains("St. Mary's High School"), "Got: " + edu.get(1));
+        assertFalse(edu.get(1).contains(", 9.2 CGPA"), "Must strip leading score/CGPA prefix: " + edu.get(1));
+    }
+
+    @Test
+    @DisplayName("Education: Ambiguous institution between consecutive same-level records without separator is left empty on both")
+    void testAmbiguousSameLevelEducationLeavesInstitutionEmpty() {
+        // Case 1: Two college-level degrees with no blank line or separator
+        String collegeAmbiguous = "EDUCATION\n"
+                + "B.Tech in Computer Science (2020 - 2024) - CGPA: 8.5\n"
+                + "Apex University\n"
+                + "M.Tech in Data Science (2024 - 2026) - CGPA: 9.0";
+
+        List<String> collegeEdu = parserService.extractEducation(collegeAmbiguous);
+        assertEquals(2, collegeEdu.size());
+        assertTrue(collegeEdu.get(0).contains("B.Tech"));
+        assertTrue(collegeEdu.get(1).contains("M.Tech"));
+        assertFalse(collegeEdu.get(0).contains("Apex University"), "Must not guess institution for B.Tech: " + collegeEdu.get(0));
+        assertFalse(collegeEdu.get(1).contains("Apex University"), "Must not guess institution for M.Tech: " + collegeEdu.get(1));
+
+        // Case 2: Two identical B.Sc degrees with no separator
+        String identicalAmbiguous = "EDUCATION\n"
+                + "B.Sc in Physics (2017 - 2020) - 82%\n"
+                + "Northstar College\n"
+                + "B.Sc in Mathematics (2020 - 2023) - 88%";
+
+        List<String> identicalEdu = parserService.extractEducation(identicalAmbiguous);
+        assertEquals(2, identicalEdu.size());
+        assertFalse(identicalEdu.get(0).contains("Northstar College"), "Must not guess for first B.Sc: " + identicalEdu.get(0));
+        assertFalse(identicalEdu.get(1).contains("Northstar College"), "Must not guess for second B.Sc: " + identicalEdu.get(1));
+
+        // Case 3: Ambiguous generic public school between Intermediate and Matriculation
+        String schoolAmbiguous = "EDUCATION\n"
+                + "Intermediate (2018 - 2020) - 92.0%\n"
+                + "Sunrise Public School\n"
+                + "Matriculation (2017 - 2018) - 96.0%";
+
+        List<String> schoolEdu = parserService.extractEducation(schoolAmbiguous);
+        assertEquals(2, schoolEdu.size());
+        assertFalse(schoolEdu.get(0).contains("Sunrise Public School"), "Must not guess for Intermediate: " + schoolEdu.get(0));
+        assertFalse(schoolEdu.get(1).contains("Sunrise Public School"), "Must not guess for Matriculation: " + schoolEdu.get(1));
+
+        // Case 4: Same records WITH blank-line separator remain unambiguous
+        String separated = "EDUCATION\n"
+                + "B.Tech in Computer Science (2020 - 2024) - CGPA: 8.5\n"
+                + "Apex University\n\n"
+                + "M.Tech in Data Science (2024 - 2026) - CGPA: 9.0\n"
+                + "Harbor Institute of Technology";
+
+        List<String> separatedEdu = parserService.extractEducation(separated);
+        assertEquals(2, separatedEdu.size());
+        assertTrue(separatedEdu.get(0).contains("Apex University"));
+        assertTrue(separatedEdu.get(1).contains("Harbor Institute of Technology"));
+    }
+
+    @Test
+    @DisplayName("Education: Parenthesized qualifiers (attached and space-separated) and wrapped school names are extracted cleanly")
+    void testParenthesizedInstitutionQualifiersAndWrappedLayouts() {
+        // Attached parenthetical qualifier (ZPHS(Boys) High School) with 3-tier education
+        String attachedLayout = "EDUCATION\n"
+                + "Bachelors of Technology in Computer Science\n"
+                + "Engineering | Madanapalle Institute of Technology\n"
+                + "& Science, Kadiri Road, Andhra Pradesh\n"
+                + "Session: 2024-2028 (Current 3rd year) | Score: 8.9\n"
+                + "CGPA\n"
+                + "Intermediate (BIEAP) | Sri Chaithanya Jr College,\n"
+                + "Vijayawada, Andhra Pradesh\n"
+                + "Session: 2021-2023 | Percentage: 96.6%\n"
+                + "Matriculation (SSC) | ZPHS(Boys) High School,\n"
+                + "Gorantla, Satya Sai District, Andhra Pradesh\n"
+                + "Session: 2020-2021 | Percentage: 98.2%";
+
+        List<String> attachedEdu = parserService.extractEducation(attachedLayout);
+        assertEquals(3, attachedEdu.size());
+        assertEquals("B.Tech in Computer Science Engineering, Madanapalle Institute of Technology & Science (2024-2028) - CGPA: 8.9", attachedEdu.get(0));
+        assertEquals("Intermediate, Sri Chaithanya Jr College (2021-2023) - 96.6%", attachedEdu.get(1));
+        assertEquals("Matriculation, ZPHS(Boys) High School (2020-2021) - 98.2%", attachedEdu.get(2));
+
+        // Space-separated parenthetical qualifier (ZPHS (Boys) High School)
+        String spacedLayout = "EDUCATION\n"
+                + "Bachelors of Technology in Computer Science\n"
+                + "Engineering | Madanapalle Institute of Technology\n"
+                + "& Science, Kadiri Road, Andhra Pradesh\n"
+                + "Session: 2024-2028 | Score: 8.9 CGPA\n"
+                + "Intermediate (BIEAP) | Sri Chaithanya Jr College,\n"
+                + "Vijayawada, Andhra Pradesh\n"
+                + "Session: 2021-2023 | Percentage: 96.6%\n"
+                + "Matriculation (SSC) | ZPHS (Boys) High School,\n"
+                + "Gorantla, Satya Sai District, Andhra Pradesh\n"
+                + "Session: 2020-2021 | Percentage: 98.2%";
+
+        List<String> spacedEdu = parserService.extractEducation(spacedLayout);
+        assertEquals(3, spacedEdu.size());
+        assertEquals("Matriculation, ZPHS (Boys) High School (2020-2021) - 98.2%", spacedEdu.get(2));
+        assertFalse(spacedEdu.get(1).contains("ZPHS"), "Intermediate must not absorb Matriculation school");
+        assertFalse(spacedEdu.get(2).contains("SSC"), "Must not absorb qualification label (SSC) into institution");
+        assertFalse(spacedEdu.get(1).contains("BIEAP"), "Must not absorb qualification label (BIEAP) into institution");
+
+        // Wrapped non-parenthesized multi-line school name preserved intact
+        String wrappedLayout = "EDUCATION\n"
+                + "Bachelors of Technology in Computer Science\n"
+                + "Engineering | Madanapalle Institute of Technology\n"
+                + "& Science, Kadiri Road, Andhra Pradesh\n"
+                + "Session: 2024-2028 | Score:\n"
+                + "8.6 CGPA\n"
+                + "Intermediate (BIEAP) | Narayana Jr College,\n"
+                + "Anantapur, Andhra Pradesh\n"
+                + "Session: 2022-2024 | Percentage: 91.2%\n"
+                + "Matriculation (SSC) | Sri Saraswathi Vidyanikethan\n"
+                + "EM High School, Anantapur District, Andhra Pradesh\n"
+                + "Session: 2021-2022 | Percentage: 86.66%";
+
+        List<String> wrappedEdu = parserService.extractEducation(wrappedLayout);
+        assertEquals(3, wrappedEdu.size());
+        assertEquals("B.Tech in Computer Science Engineering, Madanapalle Institute of Technology & Science (2024-2028) - CGPA: 8.6", wrappedEdu.get(0));
+        assertEquals("Intermediate, Narayana Jr College (2022-2024) - 91.2%", wrappedEdu.get(1));
+        assertEquals("Matriculation, Sri Saraswathi Vidyanikethan EM High School (2021-2022) - 86.66%", wrappedEdu.get(2));
+
+        // Parenthesized year range must NOT be absorbed into institution name
+        String yearBeforeSchool = "EDUCATION\n"
+                + "Matriculation (2020-2021) ABC (Girls) High School - 95.0%";
+        List<String> yearEdu = parserService.extractEducation(yearBeforeSchool);
+        assertEquals(1, yearEdu.size());
+        assertEquals("Matriculation, ABC (Girls) High School (2020-2021) - 95.0%", yearEdu.get(0));
     }
 }

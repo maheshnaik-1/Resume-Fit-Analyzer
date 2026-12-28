@@ -1,5 +1,6 @@
 package com.resumeanalyzer.service;
 
+import com.resumeanalyzer.catalog.RoleCatalog;
 import com.resumeanalyzer.dto.AnalysisResponseDto;
 import com.resumeanalyzer.dto.AtsCalculationResultDto;
 import com.resumeanalyzer.dto.BestResumeDto;
@@ -11,7 +12,9 @@ import com.resumeanalyzer.dto.SkillAnalysisResultDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class AnalysisAssemblyService {
@@ -70,6 +73,18 @@ public class AnalysisAssemblyService {
         List<String> jobSkills = skillResult.getJobSkills();
         List<String> matchedSkills = skillResult.getMatchedSkills();
         List<String> missingSkills = skillResult.getMissingSkills();
+
+        // If jobSkills is empty but target role is selected, resolve requirements from RoleCatalog
+        if ((jobSkills == null || jobSkills.isEmpty()) && !cleanRole.isEmpty()) {
+            for (Map.Entry<String, List<String>> entry : RoleCatalog.ROLE_SKILLS.entrySet()) {
+                if (entry.getKey().equalsIgnoreCase(cleanRole)) {
+                    jobSkills = new ArrayList<>(entry.getValue());
+                    matchedSkills = skillEngineService.calculateMatchedSkills(jobSkills, detectedSkills);
+                    missingSkills = skillEngineService.calculateMissingSkills(jobSkills, detectedSkills);
+                    break;
+                }
+            }
+        }
 
         // 3. ATS Scoring & Score Breakdown
         AtsCalculationResultDto atsResult = atsScoringService.calculateAtsScore(
