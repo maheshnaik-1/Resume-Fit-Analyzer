@@ -11,7 +11,7 @@ import CompanyChart from "../components/CompanyChart";
 import RoleChart from "../components/RoleChart";
 import DashboardBody from "../components/DashboardBody";
 import Footer from "../components/Footer";
-import { API_BASE_URL } from "../utils/api";
+import { apiFetch, encodePathSegment } from "../utils/api";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
@@ -110,16 +110,8 @@ function Dashboard() {
   });
 
   const fetchHistory = async () => {
-
-      const email = localStorage.getItem("userEmail");
-
-      if (!email) return;
-
       try {
-
-          const response = await fetch(
-              `${API_BASE_URL}/history/${email}`
-          );
+          const response = await apiFetch("/history");
 
           if (!response.ok) return;
 
@@ -137,14 +129,8 @@ function Dashboard() {
   };
 
   const fetchDashboardStats = async () => {
-    const email = localStorage.getItem("userEmail");
-
-    if (!email) return;
-
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/dashboard-stats/${email}`
-      );
+      const response = await apiFetch("/dashboard-stats");
 
       if (!response.ok) return;
 
@@ -159,16 +145,8 @@ function Dashboard() {
   };
 
   const fetchNotifications = async () => {
-
-        const email = localStorage.getItem("userEmail");
-
-        if (!email) return;
-
         try {
-
-            const response = await fetch(
-                `${API_BASE_URL}/notifications/${email}`
-            );
+            const response = await apiFetch("/notifications");
 
             if (!response.ok) return;
 
@@ -185,19 +163,10 @@ function Dashboard() {
     };
 
     const markNotificationsAsRead = async () => {
-
-        const email = localStorage.getItem("userEmail");
-
-        if (!email) return;
-
         try {
-
-            const response = await fetch(
-                `${API_BASE_URL}/notifications/read/${email}`,
-                {
-                    method: "POST",
-                }
-            );
+            const response = await apiFetch("/notifications/read", {
+                method: "POST",
+            });
 
             if (response.ok) {
                 fetchNotifications();
@@ -213,20 +182,17 @@ function Dashboard() {
 
         let currentHistory = history;
         if (!currentHistory || currentHistory.length === 0) {
-            const email = user?.email || localStorage.getItem("userEmail");
-            if (email) {
-                try {
-                    const response = await fetch(`${API_BASE_URL}/history/${email}`);
-                    if (response.ok) {
-                        const data = await response.json();
-                        if (Array.isArray(data)) {
-                            currentHistory = data;
-                            setHistory(data);
-                        }
+            try {
+                const response = await apiFetch("/history");
+                if (response.ok) {
+                    const data = await response.json();
+                    if (Array.isArray(data)) {
+                        currentHistory = data;
+                        setHistory(data);
                     }
-                } catch (err) {
-                    console.error("Failed to load history for notification click", err);
                 }
+            } catch (err) {
+                console.error("Failed to load history for notification click", err);
             }
         }
 
@@ -283,7 +249,7 @@ function Dashboard() {
         }
 
         try {
-            const response = await fetch(`${API_BASE_URL}/history/result/${matched.id}`);
+            const response = await apiFetch(`/history/result/${encodePathSegment(matched.id)}`);
             const data = await response.json();
 
             if (!response.ok) {
@@ -393,9 +359,10 @@ function Dashboard() {
         };
     }, [result]);
 
-  const handleLogout = () => {
-      logout();
-      navigate("/login");
+  const handleLogout = async () => {
+      await logout();
+      toast.info("You have been logged out.");
+      navigate("/login", { replace: true });
   };
 
     useEffect(() => {
@@ -556,7 +523,7 @@ return (
                     aria-label="User Profile"
                     aria-expanded={showProfileMenu}
                 >
-                    {(user?.name || localStorage.getItem("name") || "U").charAt(0).toUpperCase()}
+                    {(user?.name || "U").charAt(0).toUpperCase()}
                 </button>
 
                 <div ref={profileMenuRef}>

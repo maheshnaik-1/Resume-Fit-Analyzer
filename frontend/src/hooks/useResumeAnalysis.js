@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { API_BASE_URL } from "../utils/api";
+import { apiFetch } from "../utils/api";
+import { useToast } from "../context/ToastContext";
 
 function useResumeAnalysis({
     initialResult = null,
@@ -12,125 +13,102 @@ function useResumeAnalysis({
     fetchHistory,
     fetchDashboardStats,
     fetchNotifications,
-    setIsHistoryPreview
+    setIsHistoryPreview,
 }) {
-
+    const { toast } = useToast();
     const [loading, setLoading] = useState(false);
     const [loadingStep, setLoadingStep] = useState("");
     const [result, setResult] = useState(initialResult);
     const [successMessage, setSuccessMessage] = useState("");
 
     const analyzeResume = async () => {
-    
-    if (!file) {
-        alert("Please upload a resume");
-        return;
-    }
-
-    if (!company) {
-        alert("Please select a company");
-        return;
-    }
-
-    if (!role) {
-        alert("Please select a role");
-        return;
-    }
-
-    const formData = new FormData();
-
-    formData.append("file", file);
-    formData.append("job_description", jobDescription);
-
-    formData.append("company", company);
-    formData.append("role", role);
-
-    formData.append(
-      "email",
-      localStorage.getItem("userEmail")
-    );
-
-    try {
-      setLoading(true);
-
-    setLoadingStep("📤 Uploading Resume...");
-    await new Promise(resolve => setTimeout(resolve, 300));
-
-    setLoadingStep("📄 Reading Resume...");
-    await new Promise(resolve => setTimeout(resolve, 300));
-
-    setLoadingStep("🧠 Extracting Skills...");
-    await new Promise(resolve => setTimeout(resolve, 300));
-
-    setLoadingStep("📊 Calculating ATS Score...");
-    await new Promise(resolve => setTimeout(resolve, 300));
-
-    setLoadingStep("🎯 Matching Suitable Roles...");
-    await new Promise(resolve => setTimeout(resolve, 300));
-
-    const response = await fetch(
-        `${API_BASE_URL}/upload`,
-        {
-          method: "POST",
-          body: formData,
+        if (!file) {
+            toast.warning("Please upload a resume PDF.");
+            return;
         }
-      );
 
-      const data = await response.json();
+        if (!company) {
+            toast.warning("Please select a company.");
+            return;
+        }
 
-      if (!response.ok) {
-        alert(data.detail || data.message || "Failed to analyze resume.");
-        setLoading(false);
-        setLoadingStep("");
-        return;
-      }
+        if (!role) {
+            toast.warning("Please select a role.");
+            return;
+        }
 
-      setLoadingStep("✅ Finalizing Report...");
-      setResult(data);
-      if (setIsHistoryPreview) {
-        setIsHistoryPreview(false);
-      }
-      console.log("Upload success");
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("job_description", jobDescription);
+        formData.append("company", company);
+        formData.append("role", role);
 
-      await fetchHistory();
-      console.log("History refreshed");
+        try {
+            setLoading(true);
 
-      await fetchDashboardStats();
-      console.log("Stats refreshed");
+            setLoadingStep("📤 Uploading Resume...");
+            await new Promise((resolve) => setTimeout(resolve, 300));
 
-      await fetchNotifications();
-      console.log("Notifications refreshed");
+            setLoadingStep("📄 Reading Resume...");
+            await new Promise((resolve) => setTimeout(resolve, 300));
 
-      setLoading(false);
+            setLoadingStep("🧠 Extracting Skills...");
+            await new Promise((resolve) => setTimeout(resolve, 300));
 
-      setLoadingStep("");
+            setLoadingStep("📊 Calculating ATS Score...");
+            await new Promise((resolve) => setTimeout(resolve, 300));
 
-      setFile(null);
+            setLoadingStep("🎯 Matching Suitable Roles...");
+            await new Promise((resolve) => setTimeout(resolve, 300));
 
-      if (fileInputRef.current) {
-          fileInputRef.current.value = "";
-      }
+            const response = await apiFetch("/upload", {
+                method: "POST",
+                body: formData,
+            });
 
-    } catch (error) {
-        console.error(error);
-        console.error(error.stack);
-        alert("Backend Connection Failed");
-        setLoading(false);
-        setLoadingStep("");
-      }
-  };
+            const data = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                toast.error(data.detail || data.message || "Failed to analyze resume.");
+                setLoading(false);
+                setLoadingStep("");
+                return;
+            }
+
+            setLoadingStep("✅ Finalizing Report...");
+            setResult(data);
+            if (setIsHistoryPreview) {
+                setIsHistoryPreview(false);
+            }
+
+            await fetchHistory();
+            await fetchDashboardStats();
+            await fetchNotifications();
+
+            toast.success("Resume analyzed successfully.");
+            setLoading(false);
+            setLoadingStep("");
+            setFile(null);
+
+            if (fileInputRef.current) {
+                fileInputRef.current.value = "";
+            }
+        } catch (error) {
+            console.error(error);
+            toast.error("Backend connection failed. Please try again.");
+            setLoading(false);
+            setLoadingStep("");
+        }
+    };
 
     return {
         loading,
         loadingStep,
         setLoading,
-
         result,
         setResult,
-
         successMessage,
         setSuccessMessage,
-
         analyzeResume,
     };
 }

@@ -1,7 +1,10 @@
 package com.resumeanalyzer.controller;
 
 import com.resumeanalyzer.entity.Notification;
+import com.resumeanalyzer.entity.User;
 import com.resumeanalyzer.repository.NotificationRepository;
+import com.resumeanalyzer.repository.UserRepository;
+import com.resumeanalyzer.security.JwtTokenService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,7 +13,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.io.IOException;
@@ -44,15 +49,20 @@ public class NotificationControllerIntegrationTest {
         }
     }
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
+    @Autowired private NotificationRepository notificationRepository;
+    @Autowired private UserRepository userRepository;
+    @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private JwtTokenService jwtTokenService;
 
-    @Autowired
-    private NotificationRepository notificationRepository;
+    private String authHeader;
 
     @BeforeEach
     void setUp() {
         cleanTestData();
+        User user = userRepository.findByNormalizedEmail(TEST_EMAIL)
+                .orElseGet(() -> userRepository.save(new User("Notif User", TEST_EMAIL, passwordEncoder.encode("Password123!"))));
+        authHeader = "Bearer " + jwtTokenService.issueAccessToken(user).accessToken();
     }
 
     @AfterEach
@@ -69,6 +79,12 @@ public class NotificationControllerIntegrationTest {
         }
     }
 
+    private String tokenForEmail(String email) {
+        User user = userRepository.findByNormalizedEmail(email)
+                .orElseGet(() -> userRepository.save(new User("Temp Notif User", email.trim().toLowerCase(), passwordEncoder.encode("Password123!"))));
+        return "Bearer " + jwtTokenService.issueAccessToken(user).accessToken();
+    }
+
     @Test
     @DisplayName("GET /notifications/{email} - Should return notifications ordered by created_at DESC with max 10 limit")
     void testGetNotificationsMax10AndOrdering() throws Exception {
@@ -79,7 +95,8 @@ public class NotificationControllerIntegrationTest {
         }
         notificationRepository.saveAll(batch);
 
-        mockMvc.perform(get("/notifications/" + TEST_EMAIL))
+        mockMvc.perform(get("/notifications/" + TEST_EMAIL)
+                        .header(HttpHeaders.AUTHORIZATION, authHeader))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$", hasSize(10)))
@@ -94,7 +111,9 @@ public class NotificationControllerIntegrationTest {
     @Test
     @DisplayName("GET /notifications/{email} - Should return empty array when user has no notifications")
     void testGetNotificationsEmpty() throws Exception {
-        mockMvc.perform(get("/notifications/nonexistent_notif_user@example.com"))
+        String emptyEmail = "nonexistent_notif_user@example.com";
+        mockMvc.perform(get("/notifications/" + emptyEmail)
+                        .header(HttpHeaders.AUTHORIZATION, tokenForEmail(emptyEmail)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$", hasSize(0)));
@@ -106,7 +125,8 @@ public class NotificationControllerIntegrationTest {
         Notification n = new Notification(TEST_EMAIL, "Welcome!", "welcome", 0, "2026-10-01 10:00:00");
         notificationRepository.save(n);
 
-        mockMvc.perform(get("/notifications/  NOTIFICATION_TEST_USER@EXAMPLE.COM  "))
+        mockMvc.perform(get("/notifications/  NOTIFICATION_TEST_USER@EXAMPLE.COM  ")
+                        .header(HttpHeaders.AUTHORIZATION, authHeader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].message", is("Welcome!")));
@@ -119,7 +139,8 @@ public class NotificationControllerIntegrationTest {
         Notification n2 = new Notification(TEST_EMAIL, "Alert 2", "analysis", 0, "2026-10-02 10:00:00");
         notificationRepository.saveAll(List.of(n1, n2));
 
-        mockMvc.perform(post("/notifications/read/" + TEST_EMAIL))
+        mockMvc.perform(post("/notifications/read/" + TEST_EMAIL)
+                        .header(HttpHeaders.AUTHORIZATION, authHeader))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.message", is("Notifications marked as read")));
@@ -136,7 +157,9 @@ public class NotificationControllerIntegrationTest {
     @Test
     @DisplayName("POST /notifications/read/{email} - Should succeed even when user has zero notifications")
     void testMarkNotificationsAsReadZeroNotifications() throws Exception {
-        mockMvc.perform(post("/notifications/read/nonexistent_zero_notif_user@example.com"))
+        String emptyEmail = "nonexistent_zero_notif_user@example.com";
+        mockMvc.perform(post("/notifications/read/" + emptyEmail)
+                        .header(HttpHeaders.AUTHORIZATION, tokenForEmail(emptyEmail)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message", is("Notifications marked as read")));
     }

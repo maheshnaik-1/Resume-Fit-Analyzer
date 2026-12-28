@@ -9,48 +9,133 @@ import {
     useMemo,
 } from "react";
 import ToastContainer from "../components/Toast";
+import {
+    DEFAULT_TOAST_DURATION,
+    MAX_VISIBLE_TOASTS,
+    computeRemainingMs,
+    enqueueToast,
+    normalizeToastType,
+} from "../utils/toastManager";
 
 const ToastContext = createContext(null);
 
-const DEFAULT_DURATION = 4000;
-
 export function ToastProvider({ children }) {
     const [toasts, setToasts] = useState([]);
-    const timersRef = useRef(new Map());
+    const timerMetaRef = useRef(new Map());
     const idCounterRef = useRef(0);
 
-    const removeToast = useCallback((id) => {
-        if (timersRef.current.has(id)) {
-            clearTimeout(timersRef.current.get(id));
-            timersRef.current.delete(id);
+    const clearTimer = useCallback((id) => {
+        const meta = timerMetaRef.current.get(id);
+        if (meta && meta.timerId) {
+            clearTimeout(meta.timerId);
+            meta.timerId = null;
         }
-        setToasts((prev) => prev.filter((t) => t.id !== id));
     }, []);
 
+    const removeToast = useCallback(
+        (id) => {
+            clearTimer(id);
+            timerMetaRef.current.delete(id);
+            setToasts((prev) => prev.filter((t) => t.id !== id));
+        },
+        [clearTimer]
+    );
+
+    const scheduleTimer = useCallback(
+        (id, durationMs) => {
+            if (!durationMs || durationMs <= 0) return;
+            clearTimer(id);
+            const startedAt = Date.now();
+            const timerId = setTimeout(() => {
+                removeToast(id);
+            }, durationMs);
+            timerMetaRef.current.set(id, {
+                timerId,
+                remainingMs: durationMs,
+                startedAt,
+                paused: false,
+            });
+        },
+        [clearTimer, removeToast]
+    );
+
+    const pauseToast = useCallback(
+        (id) => {
+            const meta = timerMetaRef.current.get(id);
+            if (!meta || meta.paused) return;
+            clearTimer(id);
+            meta.remainingMs = computeRemainingMs(meta.remainingMs, meta.startedAt);
+            meta.paused = true;
+        },
+        [clearTimer]
+    );
+
+    const resumeToast = useCallback(
+        (id) => {
+            const meta = timerMetaRef.current.get(id);
+            if (!meta || !meta.paused) return;
+            meta.paused = false;
+            if (meta.remainingMs <= 0) {
+                removeToast(id);
+                return;
+            }
+            scheduleTimer(id, meta.remainingMs);
+        },
+        [removeToast, scheduleTimer]
+    );
+
     const addToast = useCallback(
-        (message, type = "info", duration = DEFAULT_DURATION) => {
+        (message, type = "info", duration = DEFAULT_TOAST_DURATION) => {
             idCounterRef.current += 1;
             const id = `toast-${Date.now()}-${idCounterRef.current}`;
+            const safeType = normalizeToastType(type);
 
-            setToasts((prev) => [...prev, { id, message, type }]);
+            setToasts((prev) => {
+                const { nextToasts, evictedIds } = enqueueToast(
+                    prev,
+                    { id, message, type: safeType },
+                    MAX_VISIBLE_TOASTS
+                );
+                evictedIds.forEach((evictedId) => {
+                    clearTimer(evictedId);
+                    timerMetaRef.current.delete(evictedId);
+                });
+                return nextToasts;
+            });
 
             if (duration && duration > 0) {
-                const timerId = setTimeout(() => {
-                    removeToast(id);
-                }, duration);
-                timersRef.current.set(id, timerId);
+                scheduleTimer(id, duration);
             }
 
             return id;
         },
-        [removeToast]
+        [clearTimer, scheduleTimer]
     );
 
-    // Clean up all pending timers when provider unmounts
+    // Dismiss the most recent toast when Escape is pressed and a toast is visible.
     useEffect(() => {
-        const activeTimers = timersRef.current;
+        if (toasts.length === 0) return undefined;
+        const handleKeyDown = (event) => {
+            if (event.key === "Escape") {
+                const latest = toasts[toasts.length - 1];
+                if (latest) {
+                    removeToast(latest.id);
+                }
+            }
+        };
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [toasts, removeToast]);
+
+    // Clean up all pending timers when provider unmounts.
+    useEffect(() => {
+        const activeTimers = timerMetaRef.current;
         return () => {
-            activeTimers.forEach((timerId) => clearTimeout(timerId));
+            activeTimers.forEach((meta) => {
+                if (meta && meta.timerId) {
+                    clearTimeout(meta.timerId);
+                }
+            });
             activeTimers.clear();
         };
     }, []);
@@ -83,7 +168,12 @@ export function ToastProvider({ children }) {
     return (
         <ToastContext.Provider value={value}>
             {children}
-            <ToastContainer toasts={toasts} onDismiss={removeToast} />
+            <ToastContainer
+                toasts={toasts}
+                onDismiss={removeToast}
+                onPause={pauseToast}
+                onResume={resumeToast}
+            />
         </ToastContext.Provider>
     );
 }

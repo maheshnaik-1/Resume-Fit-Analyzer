@@ -1,6 +1,8 @@
 package com.resumeanalyzer.controller;
 
 import com.resumeanalyzer.dto.DashboardStatsDto;
+import com.resumeanalyzer.security.AuthenticatedUser;
+import com.resumeanalyzer.security.CurrentUserService;
 import com.resumeanalyzer.service.DashboardStatsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -17,22 +19,37 @@ import org.springframework.web.bind.annotation.RestController;
 public class DashboardController {
 
     private final DashboardStatsService dashboardStatsService;
+    private final CurrentUserService currentUserService;
 
-    public DashboardController(DashboardStatsService dashboardStatsService) {
+    public DashboardController(DashboardStatsService dashboardStatsService, CurrentUserService currentUserService) {
         this.dashboardStatsService = dashboardStatsService;
+        this.currentUserService = currentUserService;
+    }
+
+    @GetMapping("/dashboard-stats")
+    @Operation(summary = "Get current user dashboard statistics", description = "Computes aggregated ATS metrics for the authenticated user.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Dashboard statistics returned successfully"),
+            @ApiResponse(responseCode = "401", description = "Authentication required")
+    })
+    public ResponseEntity<DashboardStatsDto> getMyDashboardStats() {
+        AuthenticatedUser currentUser = currentUserService.requireCurrentUser();
+        return ResponseEntity.ok(dashboardStatsService.getDashboardStats(currentUser.normalizedEmail()));
     }
 
     @GetMapping("/dashboard-stats/{email}")
-    @Operation(summary = "Get dashboard statistics", description = "Computes aggregated ATS scores, best resume match, analysis count, and improvements for the user.")
+    @Operation(summary = "Get dashboard statistics (legacy route)", description = "Returns stats only when the supplied email matches the authenticated user.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Dashboard statistics returned successfully")
+            @ApiResponse(responseCode = "200", description = "Dashboard statistics returned successfully"),
+            @ApiResponse(responseCode = "401", description = "Authentication required"),
+            @ApiResponse(responseCode = "403", description = "Forbidden: email does not match authenticated user")
     })
     public ResponseEntity<DashboardStatsDto> getDashboardStats(
             @Parameter(description = "User account email address", required = true)
             @PathVariable("email") String email
     ) {
-        DashboardStatsDto stats = dashboardStatsService.getDashboardStats(email);
+        AuthenticatedUser currentUser = currentUserService.requireMatchingEmail(email);
+        DashboardStatsDto stats = dashboardStatsService.getDashboardStats(currentUser.normalizedEmail());
         return ResponseEntity.ok(stats);
     }
 }
-

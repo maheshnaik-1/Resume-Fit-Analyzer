@@ -54,7 +54,7 @@ function ToastIcon({ type }) {
     }
 }
 
-export function ToastItem({ toast, onDismiss }) {
+export function ToastItem({ toast, onDismiss, onPause, onResume }) {
     const isError = toast.type === "error";
 
     return (
@@ -63,6 +63,14 @@ export function ToastItem({ toast, onDismiss }) {
             role={isError ? "alert" : "status"}
             aria-live={isError ? "assertive" : "polite"}
             aria-atomic="true"
+            onMouseEnter={() => onPause && onPause(toast.id)}
+            onMouseLeave={() => onResume && onResume(toast.id)}
+            onFocus={() => onPause && onPause(toast.id)}
+            onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget) && onResume) {
+                    onResume(toast.id);
+                }
+            }}
         >
             <span className="toast-icon">
                 <ToastIcon type={toast.type} />
@@ -89,7 +97,7 @@ export function ToastItem({ toast, onDismiss }) {
     );
 }
 
-export function ToastContainer({ toasts = [], onDismiss }) {
+export function ToastContainer({ toasts = [], onDismiss, onPause, onResume }) {
     if (!toasts || toasts.length === 0) {
         return null;
     }
@@ -105,6 +113,8 @@ export function ToastContainer({ toasts = [], onDismiss }) {
                     key={toast.id}
                     toast={toast}
                     onDismiss={onDismiss}
+                    onPause={onPause}
+                    onResume={onResume}
                 />
             ))}
         </div>

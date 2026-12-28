@@ -1,162 +1,187 @@
 import { useState } from "react";
 import "../styles/Signup.css";
-import { useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import "../styles/themes.css";
-import { API_BASE_URL } from "../utils/api";
+import { apiFetch } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 
 function Signup() {
-  const navigate = useNavigate();
-  const { login } = useAuth();
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    password: "",
-    confirmPassword: ""
-  });
+    const navigate = useNavigate();
+    const { login, isAuthenticated, authLoading } = useAuth();
+    const { toast } = useToast();
 
-  const handleChange = (e) => {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value
+    const [form, setForm] = useState({
+        name: "",
+        email: "",
+        password: "",
+        confirmPassword: "",
     });
-  };
+    const [submitting, setSubmitting] = useState(false);
 
-  const handleSignup = async () => {
-    if (form.password !== form.confirmPassword) {
-        alert("Passwords do not match!");
-        return;
+    if (authLoading) {
+        return null;
     }
-    if (
-        !form.name.trim() ||
-        !form.email.trim() ||
-        !form.password.trim() ||
-        !form.confirmPassword.trim()
-    ) {
-        alert("Please fill all fields!");
-        return;
+
+    if (isAuthenticated) {
+        return <Navigate to="/dashboard" replace />;
     }
-    try {
-        const response = await fetch(`${API_BASE_URL}/signup`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-            name: form.name,
-            email: form.email,
-            password: form.password,
-        }),
+
+    const handleChange = (e) => {
+        setForm({
+            ...form,
+            [e.target.name]: e.target.value,
         });
-
-        const data = await response.json();
-
-          if (!response.ok) {
-
-              if (data.detail === "Email already exists") {
-
-                  alert("This account already exists. Redirecting to Login...");
-
-                  localStorage.setItem("loginEmail", form.email);
-
-                  navigate("/login");
-
-                  return;
-              }
-
-              alert(data.detail || data.message || "Signup failed");
-              return;
-          }
-
-          alert(data.message);
-
-          login({ name: form.name, email: form.email });
-
-          navigate("/dashboard");
-          
-    } catch (error) {
-        console.error(error);
-        alert("Server Error!");
-    }
     };
 
-  return (
-    <div className="signup-container">
-      <div className="signup-card">
-        <h1>Resume Fit Analyzer</h1>
-        <h2>Create Account</h2>
+    const handleSignup = async () => {
+        if (
+            !form.name.trim() ||
+            !form.email.trim() ||
+            !form.password.trim() ||
+            !form.confirmPassword.trim()
+        ) {
+            toast.warning("Please fill all fields.");
+            return;
+        }
+        if (form.password !== form.confirmPassword) {
+            toast.error("Passwords do not match.");
+            return;
+        }
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleSignup();
-          }}
-        >
+        const cleanEmail = form.email.trim().toLowerCase();
+        setSubmitting(true);
+        try {
+            const response = await apiFetch(
+                "/signup",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        name: form.name.trim(),
+                        email: cleanEmail,
+                        password: form.password,
+                    }),
+                },
+                { retryOn401: false }
+            );
 
-          <label className="input-label">
-              👤 Full Name
-          </label>
+            const data = await response.json().catch(() => ({}));
 
-        <input
-          type="text"
-          name="name"
-          placeholder="Enter your full name"
-          value={form.name}
-          onChange={handleChange}
-        />
+            if (!response.ok) {
+                if (response.status === 409 || data.detail === "Email already exists") {
+                    toast.info("This account already exists. Redirecting to Login...");
+                    navigate("/login", {
+                        replace: true,
+                        state: { prefillEmail: cleanEmail },
+                    });
+                    return;
+                }
 
-        <label className="input-label">
-            📧 Email Address
-        </label>
+                toast.error(data.detail || data.message || "Signup failed");
+                return;
+            }
 
-        <input
-          type="email"
-          name="email"
-          placeholder="Enter your email"
-          value={form.email}
-          onChange={handleChange}
-        />
+            toast.success(data.message || "Account created successfully");
 
-        <label className="input-label">
-            🔒 Password
-        </label>
+            login({
+                name: data.name || form.name.trim(),
+                email: data.email || cleanEmail,
+                accessToken: data.accessToken,
+                expiresIn: data.expiresIn,
+            });
 
-        <input
-          type="password"
-          name="password"
-          placeholder="Enter your password"
-          value={form.password}
-          onChange={handleChange}
-        />
+            navigate("/dashboard", { replace: true });
+        } catch (error) {
+            console.error(error);
+            toast.error("Backend connection failed. Please try again.");
+        } finally {
+            setSubmitting(false);
+        }
+    };
 
-        <label className="input-label">
-            🔐 Confirm Password
-        </label>
+    return (
+        <div className="signup-container">
+            <div className="signup-card">
+                <h1>Resume Fit Analyzer</h1>
+                <h2>Create Account</h2>
 
-        <input
-          type="password"
-          name="confirmPassword"
-          placeholder="Re-enter your password"
-          value={form.confirmPassword}
-          onChange={handleChange}
-        />
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        handleSignup();
+                    }}
+                >
+                    <label className="input-label">
+                        👤 Full Name
+                    </label>
 
-        <button type="submit">
-            Create Account
-        </button>
-        </form>
+                    <input
+                        type="text"
+                        name="name"
+                        placeholder="Enter your full name"
+                        value={form.name}
+                        onChange={handleChange}
+                        autoComplete="name"
+                        disabled={submitting}
+                    />
 
-        <p>
-          Already have an account?{" "}
-          <span
-            onClick={() => navigate("/login")}
-          >
-            Login
-          </span>
-        </p>
-      </div>
-    </div>
-  );
+                    <label className="input-label">
+                        📧 Email Address
+                    </label>
+
+                    <input
+                        type="email"
+                        name="email"
+                        placeholder="Enter your email"
+                        value={form.email}
+                        onChange={handleChange}
+                        autoComplete="email"
+                        disabled={submitting}
+                    />
+
+                    <label className="input-label">
+                        🔒 Password
+                    </label>
+
+                    <input
+                        type="password"
+                        name="password"
+                        placeholder="Enter your password"
+                        value={form.password}
+                        onChange={handleChange}
+                        autoComplete="new-password"
+                        disabled={submitting}
+                    />
+
+                    <label className="input-label">
+                        🔐 Confirm Password
+                    </label>
+
+                    <input
+                        type="password"
+                        name="confirmPassword"
+                        placeholder="Re-enter your password"
+                        value={form.confirmPassword}
+                        onChange={handleChange}
+                        autoComplete="new-password"
+                        disabled={submitting}
+                    />
+
+                    <button type="submit" disabled={submitting}>
+                        {submitting ? "Creating Account..." : "Create Account"}
+                    </button>
+                </form>
+
+                <p>
+                    Already have an account?{" "}
+                    <Link to="/login">Login</Link>
+                </p>
+            </div>
+        </div>
+    );
 }
 
 export default Signup;

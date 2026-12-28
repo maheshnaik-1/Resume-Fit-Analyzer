@@ -81,30 +81,28 @@ public class AuthIntegrationTest {
 
     @Test
     @Order(2)
-    @DisplayName("Verify Login: Unknown email returns HTTP 200 with success=false, message='User not found'")
+    @DisplayName("Verify Login: Unknown email returns HTTP 401 with generic message")
     void testLoginUnknownEmail() throws Exception {
         UserLoginRequest request = new UserLoginRequest("nonexistent_user@example.com", "any_password");
 
         mockMvc.perform(post("/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success", is(false)))
-                .andExpect(jsonPath("$.message", is("User not found")));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail", is("Invalid email or password")));
     }
 
     @Test
     @Order(3)
-    @DisplayName("Verify Login: Existing user with incorrect password returns HTTP 200 with success=false, message='Incorrect password'")
+    @DisplayName("Verify Login: Existing user with incorrect password returns HTTP 401 with generic message")
     void testLoginIncorrectPassword() throws Exception {
         UserLoginRequest request = new UserLoginRequest("boii@gmail.com", "DefinitelyWrongPassword123");
 
         mockMvc.perform(post("/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success", is(false)))
-                .andExpect(jsonPath("$.message", is("Incorrect password")));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail", is("Invalid email or password")));
     }
 
     @Test
@@ -170,27 +168,27 @@ public class AuthIntegrationTest {
 
     @Test
     @Order(7)
-    @DisplayName("Verify Duplicate Signup: Returns HTTP 400 with detail='Email already exists'")
+    @DisplayName("Verify Duplicate Signup: Returns HTTP 409 Conflict with detail='Email already exists'")
     void testDuplicateSignup() throws Exception {
         UserSignupRequest request = new UserSignupRequest("Duplicate User", "newuser_v15@example.com", "AnotherPassword123!");
 
         mockMvc.perform(post("/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isBadRequest())
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail", is("Email already exists")));
     }
 
     @Test
     @Order(8)
-    @DisplayName("Verify Duplicate Signup: Case-insensitive and whitespace-insensitive duplicate check")
+    @DisplayName("Verify Duplicate Signup: Case-insensitive and whitespace-insensitive duplicate check returns 409")
     void testDuplicateSignupCaseAndWhitespace() throws Exception {
         UserSignupRequest request = new UserSignupRequest("Duplicate User", "  NEWUSER_V15@example.com  ", "AnotherPassword123!");
 
         mockMvc.perform(post("/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isBadRequest())
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail", is("Email already exists")));
     }
 }

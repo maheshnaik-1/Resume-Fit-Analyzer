@@ -4,8 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.resumeanalyzer.entity.Notification;
 import com.resumeanalyzer.entity.ResumeHistory;
+import com.resumeanalyzer.entity.User;
 import com.resumeanalyzer.repository.NotificationRepository;
 import com.resumeanalyzer.repository.ResumeHistoryRepository;
+import com.resumeanalyzer.repository.UserRepository;
+import com.resumeanalyzer.security.JwtTokenService;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -19,7 +22,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -51,17 +56,13 @@ public class UploadControllerIntegrationTest {
         }
     }
 
-    @Autowired
-    private MockMvc mockMvc;
-
-    @Autowired
-    private ResumeHistoryRepository resumeHistoryRepository;
-
-    @Autowired
-    private NotificationRepository notificationRepository;
-
-    @Autowired
-    private ObjectMapper objectMapper;
+    @Autowired private MockMvc mockMvc;
+    @Autowired private ResumeHistoryRepository resumeHistoryRepository;
+    @Autowired private NotificationRepository notificationRepository;
+    @Autowired private UserRepository userRepository;
+    @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private JwtTokenService jwtTokenService;
+    @Autowired private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
@@ -74,7 +75,7 @@ public class UploadControllerIntegrationTest {
     }
 
     private void cleanTestData() {
-        List<String> testEmails = List.of("candidate@example.com", "fresh_upload_user@example.com", "testuser@example.com");
+        List<String> testEmails = List.of("candidate@example.com", "fresh_upload_user@example.com", "user@example.com", "testuser@example.com");
         for (String email : testEmails) {
             List<ResumeHistory> histories = resumeHistoryRepository.findByEmail(email);
             if (!histories.isEmpty()) {
@@ -87,6 +88,12 @@ public class UploadControllerIntegrationTest {
                 notificationRepository.deleteAll(notifs);
             }
         }
+    }
+
+    private String authHeaderFor(String email) {
+        User user = userRepository.findByNormalizedEmail(email)
+                .orElseGet(() -> userRepository.save(new User("Upload Test User", email.trim().toLowerCase(), passwordEncoder.encode("Password123!"))));
+        return "Bearer " + jwtTokenService.issueAccessToken(user).accessToken();
     }
 
     private byte[] createSamplePdf(String content) throws IOException {
@@ -118,6 +125,7 @@ public class UploadControllerIntegrationTest {
 
         MvcResult result = mockMvc.perform(multipart("/upload")
                         .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, authHeaderFor("candidate@example.com"))
                         .param("job_description", "Looking for a Java Developer with Spring Boot, MySQL, Docker, and REST API.")
                         .param("email", "candidate@example.com")
                         .param("company", "google")
@@ -128,7 +136,6 @@ public class UploadControllerIntegrationTest {
         String json = result.getResponse().getContentAsString();
         JsonNode root = objectMapper.readTree(json);
 
-        // Verify all 18 top-level keys
         assertTrue(root.has("filename"));
         assertTrue(root.has("company"));
         assertTrue(root.has("role"));
@@ -152,7 +159,6 @@ public class UploadControllerIntegrationTest {
         assertEquals("java developer", root.get("role").asText());
         assertEquals("Google", root.get("target_company").asText());
 
-        // Verify database writes
         List<Notification> notifications = notificationRepository.findAll().stream()
                 .filter(n -> "candidate@example.com".equalsIgnoreCase(n.getEmail()))
                 .toList();
@@ -178,6 +184,7 @@ public class UploadControllerIntegrationTest {
 
         mockMvc.perform(multipart("/upload")
                         .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, authHeaderFor("user@example.com"))
                         .param("job_description", "Java")
                         .param("email", "user@example.com")
                         .param("company", "")
@@ -194,6 +201,7 @@ public class UploadControllerIntegrationTest {
 
         mockMvc.perform(multipart("/upload")
                         .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, authHeaderFor("user@example.com"))
                         .param("job_description", "Java")
                         .param("email", "user@example.com")
                         .param("company", "Google")
@@ -203,19 +211,19 @@ public class UploadControllerIntegrationTest {
     }
 
     @Test
-    @DisplayName("4. Missing email returns 400 Bad Request")
-    void testMissingEmail() throws Exception {
+    @DisplayName("4. Mismatched caller-supplied email returns 403 Forbidden")
+    void testMismatchedEmailForbidden() throws Exception {
         byte[] pdfBytes = createSamplePdf("Java Developer Resume Content with more than ten characters.");
         MockMultipartFile file = new MockMultipartFile("file", "resume.pdf", "application/pdf", pdfBytes);
 
         mockMvc.perform(multipart("/upload")
                         .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, authHeaderFor("user@example.com"))
                         .param("job_description", "Java")
-                        .param("email", "")
+                        .param("email", "someone_else@example.com")
                         .param("company", "Google")
                         .param("role", "Developer"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("User email is required."));
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -225,8 +233,8 @@ public class UploadControllerIntegrationTest {
 
         mockMvc.perform(multipart("/upload")
                         .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, authHeaderFor("user@example.com"))
                         .param("job_description", "Java")
-                        .param("email", "user@example.com")
                         .param("company", "Google")
                         .param("role", "Developer"))
                 .andExpect(status().isBadRequest())
@@ -240,8 +248,8 @@ public class UploadControllerIntegrationTest {
 
         mockMvc.perform(multipart("/upload")
                         .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, authHeaderFor("user@example.com"))
                         .param("job_description", "Java")
-                        .param("email", "user@example.com")
                         .param("company", "Google")
                         .param("role", "Developer"))
                 .andExpect(status().isBadRequest())
@@ -260,8 +268,8 @@ public class UploadControllerIntegrationTest {
 
         mockMvc.perform(multipart("/upload")
                         .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, authHeaderFor("user@example.com"))
                         .param("job_description", "Java")
-                        .param("email", "user@example.com")
                         .param("company", "Google")
                         .param("role", "Developer"))
                 .andExpect(status().isBadRequest())
@@ -275,8 +283,8 @@ public class UploadControllerIntegrationTest {
 
         mockMvc.perform(multipart("/upload")
                         .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, authHeaderFor("user@example.com"))
                         .param("job_description", "Java")
-                        .param("email", "user@example.com")
                         .param("company", "Google")
                         .param("role", "Developer"))
                 .andExpect(status().isBadRequest())
@@ -290,8 +298,8 @@ public class UploadControllerIntegrationTest {
 
         mockMvc.perform(multipart("/upload")
                         .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, authHeaderFor("user@example.com"))
                         .param("job_description", "Java")
-                        .param("email", "user@example.com")
                         .param("company", "Google")
                         .param("role", "Developer"))
                 .andExpect(status().isBadRequest())
@@ -306,8 +314,8 @@ public class UploadControllerIntegrationTest {
 
         mockMvc.perform(multipart("/upload")
                         .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, authHeaderFor("user@example.com"))
                         .param("job_description", "Java")
-                        .param("email", "user@example.com")
                         .param("company", "Google")
                         .param("role", "Developer"))
                 .andExpect(status().isBadRequest())
@@ -322,8 +330,8 @@ public class UploadControllerIntegrationTest {
 
         mockMvc.perform(multipart("/upload")
                         .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, authHeaderFor("user@example.com"))
                         .param("job_description", "")
-                        .param("email", "user@example.com")
                         .param("company", "Meta")
                         .param("role", "Backend Engineer"))
                 .andExpect(status().isOk())
@@ -336,14 +344,14 @@ public class UploadControllerIntegrationTest {
     @Test
     @DisplayName("12. Historical best_resume and resume_improvement are queried BEFORE current analysis is saved")
     void testPreSaveHistoricalMetrics() throws Exception {
+        String header = authHeaderFor("fresh_upload_user@example.com");
         byte[] pdfBytes = createSamplePdf("Experienced Java and Spring Boot engineer with MySQL and Docker.");
         MockMultipartFile file = new MockMultipartFile("file", "resume.pdf", "application/pdf", pdfBytes);
 
-        // First upload for this user -> best_resume and resume_improvement should be null
         MvcResult firstResult = mockMvc.perform(multipart("/upload")
                         .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, header)
                         .param("job_description", "Java Spring Boot")
-                        .param("email", "fresh_upload_user@example.com")
                         .param("company", "Amazon")
                         .param("role", "SDE-1"))
                 .andExpect(status().isOk())
@@ -353,11 +361,10 @@ public class UploadControllerIntegrationTest {
         assertTrue(firstRoot.get("best_resume").isNull());
         assertTrue(firstRoot.get("resume_improvement").isNull());
 
-        // Second upload for this user -> best_resume should now point to upload 1
         MvcResult secondResult = mockMvc.perform(multipart("/upload")
                         .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, header)
                         .param("job_description", "Java Spring Boot MySQL")
-                        .param("email", "fresh_upload_user@example.com")
                         .param("company", "Amazon")
                         .param("role", "SDE-1"))
                 .andExpect(status().isOk())

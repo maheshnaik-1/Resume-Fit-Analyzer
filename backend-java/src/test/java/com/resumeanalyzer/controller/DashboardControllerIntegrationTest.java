@@ -1,7 +1,10 @@
 package com.resumeanalyzer.controller;
 
 import com.resumeanalyzer.entity.ResumeHistory;
+import com.resumeanalyzer.entity.User;
 import com.resumeanalyzer.repository.ResumeHistoryRepository;
+import com.resumeanalyzer.repository.UserRepository;
+import com.resumeanalyzer.security.JwtTokenService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,7 +13,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.io.IOException;
@@ -41,15 +46,20 @@ public class DashboardControllerIntegrationTest {
         }
     }
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
+    @Autowired private ResumeHistoryRepository resumeHistoryRepository;
+    @Autowired private UserRepository userRepository;
+    @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private JwtTokenService jwtTokenService;
 
-    @Autowired
-    private ResumeHistoryRepository resumeHistoryRepository;
+    private String authHeader;
 
     @BeforeEach
     void setUp() {
         cleanTestData();
+        User user = userRepository.findByNormalizedEmail(TEST_EMAIL)
+                .orElseGet(() -> userRepository.save(new User("Dashboard User", TEST_EMAIL, passwordEncoder.encode("Password123!"))));
+        authHeader = "Bearer " + jwtTokenService.issueAccessToken(user).accessToken();
     }
 
     @AfterEach
@@ -64,6 +74,12 @@ public class DashboardControllerIntegrationTest {
         }
     }
 
+    private String tokenForEmail(String email) {
+        User user = userRepository.findByNormalizedEmail(email)
+                .orElseGet(() -> userRepository.save(new User("Temp Dashboard User", email.trim().toLowerCase(), passwordEncoder.encode("Password123!"))));
+        return "Bearer " + jwtTokenService.issueAccessToken(user).accessToken();
+    }
+
     @Test
     @DisplayName("GET /dashboard-stats/{email} - Should return populated dashboard statistics")
     void testDashboardStatsPopulated() throws Exception {
@@ -72,7 +88,8 @@ public class DashboardControllerIntegrationTest {
         ResumeHistory h3 = new ResumeHistory(TEST_EMAIL, "Amazon", "Cloud Engineer", 85.0, "2026-10-03 12:00:00", "{}");
         resumeHistoryRepository.saveAll(List.of(h1, h2, h3));
 
-        mockMvc.perform(get("/dashboard-stats/" + TEST_EMAIL))
+        mockMvc.perform(get("/dashboard-stats/" + TEST_EMAIL)
+                        .header(HttpHeaders.AUTHORIZATION, authHeader))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.total_analyses", is(3)))
@@ -84,7 +101,9 @@ public class DashboardControllerIntegrationTest {
     @Test
     @DisplayName("GET /dashboard-stats/{email} - Should return all zeros when user has no history")
     void testDashboardStatsEmpty() throws Exception {
-        mockMvc.perform(get("/dashboard-stats/nonexistent_dashboard_user@example.com"))
+        String emptyEmail = "nonexistent_dashboard_user@example.com";
+        mockMvc.perform(get("/dashboard-stats/" + emptyEmail)
+                        .header(HttpHeaders.AUTHORIZATION, tokenForEmail(emptyEmail)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.total_analyses", is(0)))
@@ -99,7 +118,8 @@ public class DashboardControllerIntegrationTest {
         ResumeHistory h1 = new ResumeHistory(TEST_EMAIL, "Netflix", "Platform Engineer", 95.5, "2026-10-01 10:00:00", "{}");
         resumeHistoryRepository.save(h1);
 
-        mockMvc.perform(get("/dashboard-stats/  DASHBOARD_TEST_USER@EXAMPLE.COM  "))
+        mockMvc.perform(get("/dashboard-stats/  DASHBOARD_TEST_USER@EXAMPLE.COM  ")
+                        .header(HttpHeaders.AUTHORIZATION, authHeader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total_analyses", is(1)))
                 .andExpect(jsonPath("$.highest_score", is(95.5)))

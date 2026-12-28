@@ -4,8 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.resumeanalyzer.entity.Notification;
 import com.resumeanalyzer.entity.ResumeHistory;
+import com.resumeanalyzer.entity.User;
 import com.resumeanalyzer.repository.NotificationRepository;
 import com.resumeanalyzer.repository.ResumeHistoryRepository;
+import com.resumeanalyzer.repository.UserRepository;
+import com.resumeanalyzer.security.JwtTokenService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,7 +17,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -48,21 +53,22 @@ public class HistoryControllerIntegrationTest {
         }
     }
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
+    @Autowired private ResumeHistoryRepository resumeHistoryRepository;
+    @Autowired private NotificationRepository notificationRepository;
+    @Autowired private UserRepository userRepository;
+    @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private JwtTokenService jwtTokenService;
+    @Autowired private ObjectMapper objectMapper;
 
-    @Autowired
-    private ResumeHistoryRepository resumeHistoryRepository;
-
-    @Autowired
-    private NotificationRepository notificationRepository;
-
-    @Autowired
-    private ObjectMapper objectMapper;
+    private String authHeader;
 
     @BeforeEach
     void setUp() {
         cleanTestData();
+        User user = userRepository.findByNormalizedEmail(TEST_EMAIL)
+                .orElseGet(() -> userRepository.save(new User("History User", TEST_EMAIL, passwordEncoder.encode("Password123!"))));
+        authHeader = "Bearer " + jwtTokenService.issueAccessToken(user).accessToken();
     }
 
     @AfterEach
@@ -81,6 +87,12 @@ public class HistoryControllerIntegrationTest {
         if (!notifs.isEmpty()) {
             notificationRepository.deleteAll(notifs);
         }
+    }
+
+    private String tokenForEmail(String email) {
+        User user = userRepository.findByNormalizedEmail(email)
+                .orElseGet(() -> userRepository.save(new User("Temp User", email.trim().toLowerCase(), passwordEncoder.encode("Password123!"))));
+        return "Bearer " + jwtTokenService.issueAccessToken(user).accessToken();
     }
 
     private String sampleAnalysisResultJson() {
@@ -128,7 +140,8 @@ public class HistoryControllerIntegrationTest {
         ResumeHistory h2 = new ResumeHistory(TEST_EMAIL, "Amazon", "Backend Engineer", 90.0, "2026-10-02 12:00:00", sampleAnalysisResultJson());
         resumeHistoryRepository.saveAll(List.of(h1, h2));
 
-        mockMvc.perform(get("/history/" + TEST_EMAIL))
+        mockMvc.perform(get("/history/" + TEST_EMAIL)
+                        .header(HttpHeaders.AUTHORIZATION, authHeader))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$", hasSize(2)))
@@ -146,7 +159,9 @@ public class HistoryControllerIntegrationTest {
     @Test
     @DisplayName("GET /history/{email} - Should return empty array when user has no history")
     void testGetHistoryEmpty() throws Exception {
-        mockMvc.perform(get("/history/nonexistent_user@example.com"))
+        String emptyEmail = "nonexistent_history_user@example.com";
+        mockMvc.perform(get("/history/" + emptyEmail)
+                        .header(HttpHeaders.AUTHORIZATION, tokenForEmail(emptyEmail)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$", hasSize(0)));
@@ -158,7 +173,8 @@ public class HistoryControllerIntegrationTest {
         ResumeHistory h1 = new ResumeHistory(TEST_EMAIL, "Netflix", "Platform Engineer", 95.0, "2026-10-03 14:00:00", sampleAnalysisResultJson());
         resumeHistoryRepository.save(h1);
 
-        mockMvc.perform(get("/history/  HISTORY_TEST_USER@EXAMPLE.COM  "))
+        mockMvc.perform(get("/history/  HISTORY_TEST_USER@EXAMPLE.COM  ")
+                        .header(HttpHeaders.AUTHORIZATION, authHeader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].company", is("Netflix")));
@@ -170,7 +186,8 @@ public class HistoryControllerIntegrationTest {
         ResumeHistory h = new ResumeHistory(TEST_EMAIL, "Google", "Java Developer", 85.5, "2026-10-01 10:00:00", sampleAnalysisResultJson());
         ResumeHistory saved = resumeHistoryRepository.save(h);
 
-        MvcResult result = mockMvc.perform(get("/history/result/" + saved.getId()))
+        MvcResult result = mockMvc.perform(get("/history/result/" + saved.getId())
+                        .header(HttpHeaders.AUTHORIZATION, authHeader))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.filename", is("resume.pdf")))
@@ -215,14 +232,15 @@ public class HistoryControllerIntegrationTest {
     @Test
     @DisplayName("GET /history/result/{id} - Should return 404 when ID does not exist")
     void testGetHistoryResultNotFound() throws Exception {
-        mockMvc.perform(get("/history/result/999999999"))
+        mockMvc.perform(get("/history/result/999999999")
+                        .header(HttpHeaders.AUTHORIZATION, authHeader))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.detail", is("History record not found")));
     }
 
     @Test
-    @DisplayName("DELETE /history/{id} - Should delete existing record and return 200")
+    @DisplayName("DELETE /history/{id} - Should delete existing owned record and return 200")
     void testDeleteHistorySuccess() throws Exception {
         ResumeHistory h = new ResumeHistory(TEST_EMAIL, "Meta", "Software Engineer", 88.0, "2026-10-01 10:00:00", sampleAnalysisResultJson());
         ResumeHistory saved = resumeHistoryRepository.save(h);
@@ -231,12 +249,12 @@ public class HistoryControllerIntegrationTest {
         Notification notif = new Notification(TEST_EMAIL, "Resume analyzed for Meta", "analysis", 0, "2026-10-01 10:00:00");
         notificationRepository.save(notif);
 
-        mockMvc.perform(delete("/history/" + id))
+        mockMvc.perform(delete("/history/" + id)
+                        .header(HttpHeaders.AUTHORIZATION, authHeader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message", is("History deleted successfully")));
 
         assertFalse(resumeHistoryRepository.findById(id).isPresent());
-        // Verify notification is untouched
         List<Notification> notifs = notificationRepository.findAll().stream()
                 .filter(n -> TEST_EMAIL.equalsIgnoreCase(n.getEmail()))
                 .toList();
@@ -244,10 +262,11 @@ public class HistoryControllerIntegrationTest {
     }
 
     @Test
-    @DisplayName("DELETE /history/{id} - Nonexistent ID should still return 200 (idempotent)")
+    @DisplayName("DELETE /history/{id} - Nonexistent ID should return 404 matching OpenAPI contract")
     void testDeleteHistoryNonexistentId() throws Exception {
-        mockMvc.perform(delete("/history/999999999"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message", is("History deleted successfully")));
+        mockMvc.perform(delete("/history/999999999")
+                        .header(HttpHeaders.AUTHORIZATION, authHeader))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail", is("History record not found")));
     }
 }

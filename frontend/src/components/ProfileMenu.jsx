@@ -16,8 +16,8 @@ function ProfileMenu({
 
     if (!showProfileMenu) return null;
 
-    const name = user?.name || localStorage.getItem("name");
-    const email = user?.email || localStorage.getItem("userEmail");
+    const name = user?.name || "";
+    const email = user?.email || "";
     const initial = name ? name.charAt(0).toUpperCase() : "U";
 
     const handleHistoryNavigation = () => {

@@ -8,6 +8,7 @@ import com.resumeanalyzer.dto.ResumeHistoryItemDto;
 import com.resumeanalyzer.entity.ResumeHistory;
 import com.resumeanalyzer.exception.ResourceNotFoundException;
 import com.resumeanalyzer.repository.ResumeHistoryRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,19 +53,60 @@ public class HistoryService {
         if (historyOpt.isEmpty() || historyOpt.get().getResultJson() == null || historyOpt.get().getResultJson().isBlank()) {
             throw new ResourceNotFoundException("History record not found");
         }
+        return parseResultJson(historyOpt.get());
+    }
 
-        try {
-            return objectMapper.readValue(historyOpt.get().getResultJson(), AnalysisResponseDto.class);
-        } catch (JsonProcessingException e) {
-            throw new RuntimeException("Failed to parse history result JSON", e);
+    public AnalysisResponseDto getHistoryResult(Long historyId, String ownerEmail) {
+        if (historyId == null) {
+            throw new ResourceNotFoundException("History record not found");
         }
+        ResumeHistory record = resumeHistoryRepository.findById(historyId)
+                .orElseThrow(() -> new ResourceNotFoundException("History record not found"));
+
+        assertOwnership(record, ownerEmail);
+
+        if (record.getResultJson() == null || record.getResultJson().isBlank()) {
+            throw new ResourceNotFoundException("History record not found");
+        }
+        return parseResultJson(record);
     }
 
     @Transactional
     public MessageResponse deleteHistory(Long historyId) {
-        if (historyId != null && resumeHistoryRepository.existsById(historyId)) {
-            resumeHistoryRepository.deleteById(historyId);
+        if (historyId == null || !resumeHistoryRepository.existsById(historyId)) {
+            throw new ResourceNotFoundException("History record not found");
         }
+        resumeHistoryRepository.deleteById(historyId);
         return new MessageResponse("History deleted successfully");
+    }
+
+    @Transactional
+    public MessageResponse deleteHistory(Long historyId, String ownerEmail) {
+        if (historyId == null) {
+            throw new ResourceNotFoundException("History record not found");
+        }
+        ResumeHistory record = resumeHistoryRepository.findById(historyId)
+                .orElseThrow(() -> new ResourceNotFoundException("History record not found"));
+
+        assertOwnership(record, ownerEmail);
+
+        resumeHistoryRepository.deleteById(historyId);
+        return new MessageResponse("History deleted successfully");
+    }
+
+    private void assertOwnership(ResumeHistory record, String ownerEmail) {
+        String normalizedRecordEmail = record.getEmail() != null ? record.getEmail().trim().toLowerCase() : "";
+        String normalizedOwnerEmail = ownerEmail != null ? ownerEmail.trim().toLowerCase() : "";
+        if (normalizedOwnerEmail.isEmpty() || !normalizedRecordEmail.equals(normalizedOwnerEmail)) {
+            throw new AccessDeniedException("You do not have permission to access this resource.");
+        }
+    }
+
+    private AnalysisResponseDto parseResultJson(ResumeHistory record) {
+        try {
+            return objectMapper.readValue(record.getResultJson(), AnalysisResponseDto.class);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Failed to parse history result JSON", e);
+        }
     }
 }

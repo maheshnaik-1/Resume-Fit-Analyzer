@@ -7,85 +7,139 @@ import {
     useCallback,
     useMemo,
 } from "react";
+import {
+    apiFetch,
+    broadcastUserUpdate,
+    clearInMemoryAuth,
+    hasSessionHint,
+    refreshAccessToken,
+    setSessionToken,
+    subscribeAuthEvents,
+} from "../utils/api";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-    const [user, setUser] = useState(() => {
-        try {
-            const loggedIn = localStorage.getItem("loggedIn");
-            if (loggedIn === "true") {
-                const name = localStorage.getItem("name") || "";
-                const email = localStorage.getItem("userEmail") || "";
-                return { name, email };
-            }
-        } catch (err) {
-            console.error("Failed to read auth state from storage", err);
-        }
-        return null;
-    });
+    const [user, setUser] = useState(null);
+    const [authLoading, setAuthLoading] = useState(() => hasSessionHint());
 
-    // Derive authentication purely from React state (not direct storage reads)
     const isAuthenticated = user !== null;
+
+    // Silently restore session on reload via HttpOnly refresh cookie (no token in localStorage).
+    useEffect(() => {
+        let active = true;
+
+        async function hydrateSession() {
+            if (!hasSessionHint()) {
+                if (active) setAuthLoading(false);
+                return;
+            }
+            try {
+                const result = await refreshAccessToken({ force: false });
+                if (active) {
+                    if (result.ok && result.user) {
+                        setUser(result.user);
+                    } else if (!result.ok && !result.transient) {
+                        setUser(null);
+                    }
+                }
+            } catch (err) {
+                console.error("Failed to hydrate auth session", err);
+            } finally {
+                if (active) setAuthLoading(false);
+            }
+        }
+
+        hydrateSession();
+
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    // Keep React user state synchronized across browser tabs.
+    useEffect(() => {
+        const unsubscribe = subscribeAuthEvents((event) => {
+            if ((event.type === "TOKEN_REFRESHED" || event.type === "USER_UPDATED") && event.user) {
+                setUser(event.user);
+            } else if (event.type === "LOGOUT") {
+                setUser(null);
+            }
+        });
+
+        const handleStorageChange = (e) => {
+            if (e.key === "rfa_has_session" && e.newValue !== "true") {
+                clearInMemoryAuth(false);
+                setUser(null);
+            }
+        };
+        window.addEventListener("storage", handleStorageChange);
+
+        return () => {
+            unsubscribe();
+            window.removeEventListener("storage", handleStorageChange);
+        };
+    }, []);
 
     const login = useCallback((userData, maybeEmail) => {
         let name = "";
         let email = "";
+        let accessToken = null;
+        let expiresIn = 900;
 
         if (typeof userData === "object" && userData !== null) {
             name = userData.name || "";
             email = userData.email || "";
+            accessToken = userData.accessToken || null;
+            expiresIn = userData.expiresIn || 900;
         } else if (typeof userData === "string") {
             name = userData;
             email = maybeEmail || "";
         }
 
-        try {
-            localStorage.setItem("loggedIn", "true");
-            localStorage.setItem("name", name);
-            localStorage.setItem("userEmail", email);
-            localStorage.removeItem("email");
-        } catch (err) {
-            console.error("Failed to write auth state to storage", err);
+        const nextUser = { name, email };
+        if (accessToken) {
+            setSessionToken(accessToken, expiresIn, nextUser, true);
         }
 
-        setUser({ name, email });
-    }, []);
-
-    const logout = useCallback(() => {
+        // Remove legacy insecure auth keys if present
         try {
             localStorage.removeItem("loggedIn");
             localStorage.removeItem("name");
             localStorage.removeItem("userEmail");
-        } catch (err) {
-            console.error("Failed to clear auth state from storage", err);
+            localStorage.removeItem("email");
+            localStorage.removeItem("loginEmail");
+        } catch {
+            // ignore storage errors
         }
 
-        setUser(null);
+        setUser(nextUser);
+        setAuthLoading(false);
     }, []);
 
-    // Sync auth state if changed from another tab or window
-    useEffect(() => {
-        const handleStorageChange = (e) => {
-            if (e.key === "loggedIn" || e.key === "userEmail" || e.key === "name") {
-                try {
-                    const loggedIn = localStorage.getItem("loggedIn");
-                    if (loggedIn === "true") {
-                        setUser({
-                            name: localStorage.getItem("name") || "",
-                            email: localStorage.getItem("userEmail") || "",
-                        });
-                    } else {
-                        setUser(null);
-                    }
-                } catch (err) {
-                    console.error("Failed to sync storage auth state", err);
-                }
-            }
-        };
+    const updateUser = useCallback((updates) => {
+        if (!updates || typeof updates !== "object") return;
+        setUser((prev) => {
+            if (!prev) return prev;
+            const next = {
+                ...prev,
+                ...(typeof updates.name === "string" ? { name: updates.name } : {}),
+                ...(typeof updates.email === "string" ? { email: updates.email } : {}),
+            };
+            broadcastUserUpdate(next);
+            return next;
+        });
+    }, []);
 
-        window.addEventListener("storage", handleStorageChange);
-        return () => window.removeEventListener("storage", handleStorageChange);
+    const logout = useCallback(async () => {
+        try {
+            await apiFetch("/auth/logout", { method: "POST" }, { retryOn401: false });
+        } catch (err) {
+            console.error("Failed to call backend logout", err);
+        } finally {
+            clearInMemoryAuth(true);
+            setUser(null);
+        }
     }, []);
 
     const value = useMemo(
@@ -93,10 +147,12 @@ export function AuthProvider({ children }) {
             user,
             isAuthenticated,
             isLoggedIn: isAuthenticated,
+            authLoading,
             login,
+            updateUser,
             logout,
         }),
-        [user, isAuthenticated, login, logout]
+        [user, isAuthenticated, authLoading, login, updateUser, logout]
     );
 
     return (

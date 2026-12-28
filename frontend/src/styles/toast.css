@@ -134,6 +134,13 @@
     }
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .toast-item {
+        animation: none;
+        transition: none;
+    }
+}
+
 @media (max-width: 480px) {
     .toast-container {
         top: 16px;

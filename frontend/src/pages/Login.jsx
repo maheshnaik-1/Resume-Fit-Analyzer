@@ -1,105 +1,129 @@
-import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import "../styles/Signup.css";
 import "../styles/themes.css";
-import { API_BASE_URL } from "../utils/api";
+import { apiFetch } from "../utils/api";
+import { getSafeRedirectPath } from "../utils/authRedirect";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 
 function Login() {
-  const navigate = useNavigate();
-  const { login } = useAuth();
+    const navigate = useNavigate();
+    const location = useLocation();
+    const { login, isAuthenticated, authLoading } = useAuth();
+    const { toast } = useToast();
 
-  const [email, setEmail] = useState(
-      () => localStorage.getItem("loginEmail") || ""
-  );
+    const redirectTarget = getSafeRedirectPath(location.state, "/dashboard");
 
-  useEffect(() => {
-      localStorage.removeItem("loginEmail");
-  }, []);
-  const [password, setPassword] = useState("");
+    const [email, setEmail] = useState(() => location.state?.prefillEmail || "");
+    const [password, setPassword] = useState("");
+    const [submitting, setSubmitting] = useState(false);
 
-  async function loginUser() {
-    if (!email || !password) {
-      alert("Please fill all fields");
-      return;
+    if (authLoading) {
+        return null;
     }
 
-    try {
-      const response = await fetch(`${API_BASE_URL}/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email,
-          password,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        login({ name: data.name, email: data.email });
-
-        alert(data.message);
-
-        navigate("/dashboard");
-      } else {
-      alert(data.message);
+    if (isAuthenticated) {
+        return <Navigate to={redirectTarget} replace />;
     }
-  } catch (error) {
-    console.error(error);
-    alert("Backend connection failed");
-  }
-}
 
-  return (
-    <div className="signup-container">
-      <div className="signup-card">
-        <h1>Resume Fit Analyzer</h1>
+    async function loginUser() {
+        if (!email.trim() || !password) {
+            toast.warning("Please fill all fields.");
+            return;
+        }
 
-        <h2>Login</h2>
+        setSubmitting(true);
+        try {
+            const response = await apiFetch(
+                "/login",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        email: email.trim(),
+                        password,
+                    }),
+                },
+                { retryOn401: false }
+            );
 
-        <form
-            onSubmit={(e) => {
-                e.preventDefault();
-                loginUser();
-            }}
-        >
+            const data = await response.json().catch(() => ({}));
 
-          <label className="input-label">
-              📧 Email Address
-          </label>
+            if (response.ok && data.success) {
+                login({
+                    name: data.name,
+                    email: data.email,
+                    accessToken: data.accessToken,
+                    expiresIn: data.expiresIn,
+                });
 
-        <input
-          type="email"
-          placeholder="Enter your email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
+                toast.success(data.message || "Login successful");
+                navigate(redirectTarget, { replace: true });
+            } else {
+                toast.error(data.detail || data.message || "Invalid email or password");
+            }
+        } catch (error) {
+            console.error(error);
+            toast.error("Backend connection failed. Please try again.");
+        } finally {
+            setSubmitting(false);
+        }
+    }
 
-        <label className="input-label">
-            🔒 Password
-        </label>
+    return (
+        <div className="signup-container">
+            <div className="signup-card">
+                <h1>Resume Fit Analyzer</h1>
 
-        <input
-          type="password"
-          placeholder="Enter your password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
+                <h2>Login</h2>
 
-        <button type="submit">
-            Login
-        </button>
-        </form>
-        <p>
-          Don't have an account?{" "}
-          <Link to="/signup">Signup</Link>
-        </p>
-      </div>
-    </div>
-  );
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        loginUser();
+                    }}
+                >
+                    <label className="input-label">
+                        📧 Email Address
+                    </label>
+
+                    <input
+                        type="email"
+                        placeholder="Enter your email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        autoComplete="email"
+                        disabled={submitting}
+                    />
+
+                    <label className="input-label">
+                        🔒 Password
+                    </label>
+
+                    <input
+                        type="password"
+                        placeholder="Enter your password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        autoComplete="current-password"
+                        disabled={submitting}
+                    />
+
+                    <button type="submit" disabled={submitting}>
+                        {submitting ? "Logging in..." : "Login"}
+                    </button>
+                </form>
+
+                <p>
+                    Don't have an account?{" "}
+                    <Link to="/signup">Signup</Link>
+                </p>
+            </div>
+        </div>
+    );
 }
 
 export default Login;

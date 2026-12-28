@@ -2,7 +2,10 @@ import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { API_BASE_URL } from "../utils/api";
+import { apiFetch, encodePathSegment } from "../utils/api";
+import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
+import ConfirmModal from "../components/ConfirmModal";
 
 function History(){
 
@@ -10,21 +13,18 @@ function History(){
     const [search, setSearch] = useState("");
     const [sortBy, setSortBy] = useState("newest");
     const [currentPage, setCurrentPage] = useState(1);
+    const [pendingDeleteId, setPendingDeleteId] = useState(null);
     const rowsPerPage = 10;
     const navigate = useNavigate();
     const location = useLocation();
+    const { user } = useAuth();
+    const { toast } = useToast();
 
     const fetchHistory = async () => {
-
-        const email = localStorage.getItem("userEmail");
-
-        if (!email) return;
-
         try {
+            const response = await apiFetch("/history");
 
-            const response = await fetch(
-                `${API_BASE_URL}/history/${email}`
-            );
+            if (!response.ok) return;
 
             const data = await response.json();
 
@@ -47,16 +47,10 @@ function History(){
         let isMounted = true;
 
         async function loadHistory() {
-
-            const email = localStorage.getItem("userEmail");
-
-            if (!email) return;
-
             try {
+                const response = await apiFetch("/history");
 
-                const response = await fetch(
-                    `${API_BASE_URL}/history/${email}`
-                );
+                if (!response.ok) return;
 
                 const data = await response.json();
 
@@ -138,7 +132,7 @@ function History(){
     const exportCSV = () => {
 
         if (history.length === 0) {
-            alert("No history available.");
+            toast.warning("No history available.");
             return;
         }
 
@@ -197,7 +191,7 @@ function History(){
 
         if (history.length === 0) {
 
-            alert("No history available.");
+            toast.warning("No history available.");
 
             return;
 
@@ -216,7 +210,7 @@ function History(){
         doc.setFontSize(11);
 
         doc.text(
-            `User: ${localStorage.getItem("userEmail")}`,
+            `User: ${user?.email || ""}`,
             14,
             40
         );
@@ -261,14 +255,14 @@ function History(){
     const openHistoryResult = async (historyId) => {
         try {
 
-            const response = await fetch(
-                `${API_BASE_URL}/history/result/${historyId}`
+            const response = await apiFetch(
+                `/history/result/${encodePathSegment(historyId)}`
             );
 
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
-                alert(data.detail || "Unable to open saved analysis.");
+                toast.error(data.detail || "Unable to open saved analysis.");
                 return;
             }
 
@@ -280,36 +274,40 @@ function History(){
 
         } catch (error) {
             console.log(error);
-            alert("Unable to open saved analysis.");
+            toast.error("Unable to open saved analysis.");
         }
     };
 
-    const deleteHistory = async (historyId) => {
+    const deleteHistory = (historyId) => {
+        setPendingDeleteId(historyId);
+    };
 
-    const confirmDelete = window.confirm(
-        "Are you sure you want to delete this analysis?"
-    );
+    const confirmDeleteHistory = async () => {
+        const historyId = pendingDeleteId;
+        setPendingDeleteId(null);
+        if (historyId == null) return;
 
-    if (!confirmDelete) return;
+        try {
+            const response = await apiFetch(
+                `/history/${encodePathSegment(historyId)}`,
+                {
+                    method: "DELETE",
+                }
+            );
 
-    try {
-
-        await fetch(
-            `${API_BASE_URL}/history/${historyId}`,
-            {
-                method: "DELETE",
+            if (!response.ok) {
+                const errData = await response.json().catch(() => ({}));
+                toast.error(errData.detail || "Unable to delete analysis.");
+                return;
             }
-        );
 
-        fetchHistory();
-
-    } catch (error) {
-
-        console.log(error);
-
-    }
-
-};
+            toast.success("Analysis deleted.");
+            fetchHistory();
+        } catch (error) {
+            console.log(error);
+            toast.error("Unable to delete analysis.");
+        }
+    };
 
     return (
 
@@ -893,6 +891,17 @@ function History(){
             </div>
 
         )}
+
+        <ConfirmModal
+            open={pendingDeleteId !== null}
+            title="Delete Analysis"
+            message="Are you sure you want to delete this analysis? This action cannot be undone."
+            confirmLabel="Delete"
+            cancelLabel="Cancel"
+            destructive={true}
+            onConfirm={confirmDeleteHistory}
+            onCancel={() => setPendingDeleteId(null)}
+        />
 
         </div>
 

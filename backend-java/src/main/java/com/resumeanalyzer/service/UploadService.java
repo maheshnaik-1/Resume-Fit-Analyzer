@@ -130,7 +130,7 @@ public class UploadService {
         try {
             resultJson = objectMapper.writeValueAsString(response);
         } catch (JsonProcessingException e) {
-            resultJson = "{}";
+            throw new IllegalStateException("Failed to serialize analysis result.", e);
         }
 
         ResumeHistory history = new ResumeHistory(

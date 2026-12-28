@@ -1,6 +1,8 @@
 package com.resumeanalyzer.controller;
 
 import com.resumeanalyzer.dto.AnalysisResponseDto;
+import com.resumeanalyzer.security.AuthenticatedUser;
+import com.resumeanalyzer.security.CurrentUserService;
 import com.resumeanalyzer.service.UploadService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -22,10 +24,12 @@ import org.springframework.web.multipart.MultipartFile;
 public class UploadController {
 
     private final UploadService uploadService;
+    private final CurrentUserService currentUserService;
 
     @Autowired
-    public UploadController(UploadService uploadService) {
+    public UploadController(UploadService uploadService, CurrentUserService currentUserService) {
         this.uploadService = uploadService;
+        this.currentUserService = currentUserService;
     }
 
     @PostMapping(
@@ -34,7 +38,7 @@ public class UploadController {
     )
     @Operation(
             summary = "Upload and analyze resume",
-            description = "Extracts text from uploaded PDF, scores against company and role requirements, and computes ATS metrics."
+            description = "Extracts text from uploaded PDF, scores against company and role requirements, and computes ATS metrics for the authenticated user."
     )
     @ApiResponses({
             @ApiResponse(
@@ -45,21 +49,34 @@ public class UploadController {
             @ApiResponse(
                     responseCode = "400",
                     description = "Validation failure, corrupt PDF, or missing required fields"
-            )
+            ),
+            @ApiResponse(responseCode = "401", description = "Authentication required"),
+            @ApiResponse(responseCode = "403", description = "Supplied email does not match authenticated user")
     })
     public ResponseEntity<AnalysisResponseDto> uploadResume(
             @Parameter(description = "Resume PDF file to analyze (max 5 MB)", required = true)
             @RequestParam(value = "file", required = false) MultipartFile file,
             @Parameter(description = "Optional target job description text")
             @RequestParam(value = "job_description", required = false, defaultValue = "") String jobDescription,
-            @Parameter(description = "User account email address", required = true)
+            @Parameter(description = "Optional legacy email parameter; ignored as identity proof and rejected with 403 if mismatched")
             @RequestParam(value = "email", required = false, defaultValue = "") String email,
             @Parameter(description = "Target company name", required = true)
             @RequestParam(value = "company", required = false, defaultValue = "") String company,
             @Parameter(description = "Target job role name", required = true)
             @RequestParam(value = "role", required = false, defaultValue = "") String role
     ) {
-        AnalysisResponseDto response = uploadService.processUpload(file, jobDescription, email, company, role);
+        // Resolve authoritative current user strictly from immutable JWT userId -> DB lookup.
+        AuthenticatedUser currentUser = currentUserService.requireCurrentUser();
+        if (email != null && !email.trim().isEmpty()) {
+            currentUserService.assertOwnsEmail(currentUser, email);
+        }
+        AnalysisResponseDto response = uploadService.processUpload(
+                file,
+                jobDescription,
+                currentUser.normalizedEmail(),
+                company,
+                role
+        );
         return ResponseEntity.ok(response);
     }
 }

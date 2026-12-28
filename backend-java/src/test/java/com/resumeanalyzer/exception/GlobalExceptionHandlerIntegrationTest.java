@@ -3,13 +3,18 @@ package com.resumeanalyzer.exception;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.resumeanalyzer.dto.UserLoginRequest;
 import com.resumeanalyzer.dto.UserSignupRequest;
+import com.resumeanalyzer.entity.User;
+import com.resumeanalyzer.repository.UserRepository;
+import com.resumeanalyzer.security.JwtTokenService;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -49,6 +54,15 @@ public class GlobalExceptionHandlerIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JwtTokenService jwtTokenService;
 
     @Test
     @DisplayName("Signup Validation Failure: Blank name returns HTTP 400 with detail and errors map")
@@ -120,7 +134,13 @@ public class GlobalExceptionHandlerIntegrationTest {
     @Test
     @DisplayName("ResourceNotFoundException Handling: Nonexistent history result returns HTTP 404")
     void testResourceNotFoundHandling() throws Exception {
-        mockMvc.perform(get("/history/result/999999999"))
+        String email = "geh_test_user@example.com";
+        User user = userRepository.findByNormalizedEmail(email)
+                .orElseGet(() -> userRepository.save(new User("GEH User", email, passwordEncoder.encode("Password123!"))));
+        String token = jwtTokenService.issueAccessToken(user).accessToken();
+
+        mockMvc.perform(get("/history/result/999999999")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail", is("History record not found")));
     }

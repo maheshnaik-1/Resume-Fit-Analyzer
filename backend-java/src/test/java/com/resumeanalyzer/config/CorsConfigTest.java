@@ -2,38 +2,36 @@ package com.resumeanalyzer.config;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.cors.CorsConfiguration;
-import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.cors.CorsConfigurationSource;
 
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 public class CorsConfigTest {
 
-    static class TestCorsRegistry extends CorsRegistry {
-        public Map<String, CorsConfiguration> getConfigs() {
-            return super.getCorsConfigurations();
-        }
-    }
-
     @Test
-    @DisplayName("CorsConfig should register mappings for allowed origins and methods without credentials")
-    void testCorsConfiguration() {
+    @DisplayName("CorsConfig reads allowed origins from JwtProperties and configures full API methods, headers, and credentials")
+    void testCorsConfigurationDrivenByProperties() {
+        JwtProperties properties = new JwtProperties();
+        properties.setAllowedOrigins("https://app.example.com/, https://staging.example.com");
+
         CorsConfig corsConfig = new CorsConfig();
-        TestCorsRegistry registry = new TestCorsRegistry();
-        corsConfig.addCorsMappings(registry);
+        CorsConfigurationSource source = corsConfig.corsConfigurationSource(properties);
 
-        Map<String, CorsConfiguration> configs = registry.getConfigs();
-        assertNotNull(configs);
-        assertTrue(configs.containsKey("/**"));
+        MockHttpServletRequest request = new MockHttpServletRequest("OPTIONS", "/history");
+        CorsConfiguration config = source.getCorsConfiguration(request);
 
-        CorsConfiguration config = configs.get("/**");
         assertNotNull(config);
-        assertEquals(List.of("http://localhost:5173", "http://127.0.0.1:5173"), config.getAllowedOrigins());
-        assertEquals(List.of("GET", "POST", "DELETE", "OPTIONS"), config.getAllowedMethods());
-        assertEquals(List.of("*"), config.getAllowedHeaders());
-        assertNull(config.getAllowCredentials());
+        assertEquals(List.of("https://app.example.com", "https://staging.example.com"), config.getAllowedOrigins());
+        assertEquals(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"), config.getAllowedMethods());
+        assertEquals(List.of("Authorization", "Content-Type", "Accept", "X-Requested-With"), config.getAllowedHeaders());
+        assertEquals(Boolean.TRUE, config.getAllowCredentials());
+        assertEquals(3600L, config.getMaxAge());
+
+        assertEquals("https://app.example.com", config.checkOrigin("https://app.example.com"));
+        assertNull(config.checkOrigin("https://evil.example.com"));
     }
 }
