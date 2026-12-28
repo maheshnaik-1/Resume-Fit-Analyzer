@@ -9,6 +9,7 @@ import com.resumeanalyzer.dto.UserSignupRequest;
 import com.resumeanalyzer.entity.User;
 import com.resumeanalyzer.exception.DuplicateEmailException;
 import com.resumeanalyzer.repository.UserRepository;
+import com.resumeanalyzer.security.AccessTokenRevocationService;
 import com.resumeanalyzer.security.JwtTokenService;
 import com.resumeanalyzer.security.RefreshTokenService;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -27,17 +28,20 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
     private final RefreshTokenService refreshTokenService;
+    private final AccessTokenRevocationService accessTokenRevocationService;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             JwtTokenService jwtTokenService,
-            RefreshTokenService refreshTokenService
+            RefreshTokenService refreshTokenService,
+            AccessTokenRevocationService accessTokenRevocationService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
         this.refreshTokenService = refreshTokenService;
+        this.accessTokenRevocationService = accessTokenRevocationService;
     }
 
     @Transactional
@@ -125,6 +129,7 @@ public class AuthService {
     @Transactional
     public MessageResponse logoutAll(Long userId) {
         refreshTokenService.revokeAllForUser(userId);
+        accessTokenRevocationService.revokeAllAccessTokensForUser(userId);
         return new MessageResponse("Logged out from all sessions");
     }
 

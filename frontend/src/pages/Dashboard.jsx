@@ -1,9 +1,10 @@
 import "../styles/Home.css";
-import { useState, useEffect, useRef } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { jobDescriptions, companyRoles } from "../jobData";
 import NotificationPopup from "../components/NotificationPopup";
 import ProfileMenu from "../components/ProfileMenu";
+import ConfirmModal from "../components/ConfirmModal";
 import StatsCards from "../components/StatsCards";
 import useResumeAnalysis from "../hooks/useResumeAnalysis";
 import ATSChart from "../components/ATSChart";
@@ -12,6 +13,20 @@ import RoleChart from "../components/RoleChart";
 import DashboardBody from "../components/DashboardBody";
 import Footer from "../components/Footer";
 import { apiFetch, encodePathSegment } from "../utils/api";
+import {
+    broadcastNotificationsUpdated,
+    isNotificationUnread,
+    mergeNotificationPages,
+    resolveCatalogSetup,
+    resolveNotificationHistoryTarget,
+    subscribeNotificationsUpdated,
+} from "../utils/notificationUtils";
+import {
+    createPreviewRequestGuard,
+    evaluateUrlAnalysisLoad,
+    extractInitialDashboardPreview,
+    resolveAuthoritativePreviewMeta,
+} from "../utils/previewState";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
@@ -22,6 +37,8 @@ function Dashboard() {
     const { toast } = useToast();
     const location = useLocation();
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const analysisIdQuery = searchParams.get("analysisId");
     const [showResults, setShowResults] = useState(false);
     const [file, setFile] = useState(() => {
         const fileName = location.state?.dashboardState?.fileName;
@@ -38,21 +55,40 @@ function Dashboard() {
     const [requiredSkills, setRequiredSkills] = useState(
         () => location.state?.dashboardState?.requiredSkills || []
     );
-    const [isHistoryPreview, setIsHistoryPreview] = useState(
-        () => Boolean(location.state?.analysisResult)
+    const initialPreview = useMemo(
+        () => extractInitialDashboardPreview(location.state, analysisIdQuery),
+        // Run once on mount to seed initial state from route navigation.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        []
     );
+    const [isHistoryPreview, setIsHistoryPreview] = useState(
+        initialPreview.isHistoryPreview
+    );
+    const [previewMeta, setPreviewMeta] = useState(
+        initialPreview.previewMeta
+    );
+    const lastHandledUrlIdRef = useRef(initialPreview.lastHandledUrlId);
+    const requestGuardRef = useRef(createPreviewRequestGuard());
+
+    useEffect(() => {
+        const guard = requestGuardRef.current;
+        return () => {
+            guard.cancel();
+        };
+    }, []);
+
     useEffect(() => {
         const navigation =
             performance.getEntriesByType("navigation")[0];
 
-        if (navigation?.type === "reload") {
+        if (navigation?.type === "reload" && !analysisIdQuery) {
             window.history.replaceState(
                 { use: null },
                 "",
                 window.location.pathname
             );
         }
-    }, []);
+    }, [analysisIdQuery]);
     const [history, setHistory] = useState([]);
     const fileInputRef = useRef(null);
     const [showNotifications, setShowNotifications] = useState(false);
@@ -61,46 +97,58 @@ function Dashboard() {
     const notificationRef = useRef(null);
     const notificationBtnRef = useRef(null);
     const [notifications, setNotifications] = useState([]);
+    const [unreadCount, setUnreadCount] = useState(0);
+    const [totalNotificationsCount, setTotalNotificationsCount] = useState(0);
+    const [hasMoreNotifications, setHasMoreNotifications] = useState(false);
+    const [notificationsLoading, setNotificationsLoading] = useState(false);
+    const [notificationsLoadingMore, setNotificationsLoadingMore] = useState(false);
+    const [notificationsError, setNotificationsError] = useState("");
+    const [notificationsBusyAll, setNotificationsBusyAll] = useState(false);
+    const [busyNotificationIds, setBusyNotificationIds] = useState({});
+    const [clearAllConfirmOpen, setClearAllConfirmOpen] = useState(false);
+    const NOTIFICATIONS_PAGE_SIZE = 10;
 
-  const unreadCount = notifications.filter(
-    (item) => item.is_read === 0
-  ).length;
-  
-  useEffect(() => {
-      function handleClickOutside(event) {
-          const clickedProfile =
-              profileMenuRef.current?.contains(event.target) ||
-              profileBtnRef.current?.contains(event.target);
+    useEffect(() => {
+        function handleClickOutside(event) {
+            const clickedProfile =
+                profileMenuRef.current?.contains(event.target) ||
+                profileBtnRef.current?.contains(event.target);
 
-          if (!clickedProfile) {
-              setShowProfileMenu(false);
-          }
+            if (!clickedProfile) {
+                setShowProfileMenu(false);
+            }
 
-          const clickedNotification =
-              notificationRef.current?.contains(event.target) ||
-              notificationBtnRef.current?.contains(event.target);
+            if (clearAllConfirmOpen) {
+                return;
+            }
 
-          if (!clickedNotification) {
-              setShowNotifications(false);
-          }
-      }
+            const clickedNotification =
+                notificationRef.current?.contains(event.target) ||
+                notificationBtnRef.current?.contains(event.target);
 
-      function handleEscape(event) {
-          if (event.key === "Escape") {
-              setShowProfileMenu(false);
-              setShowNotifications(false);
-          }
-      }
+            if (!clickedNotification) {
+                setShowNotifications(false);
+            }
+        }
 
-      document.addEventListener("mousedown", handleClickOutside);
-      window.addEventListener("keydown", handleEscape);
+        function handleEscape(event) {
+            if (event.key === "Escape") {
+                if (clearAllConfirmOpen) {
+                    return;
+                }
+                setShowProfileMenu(false);
+                setShowNotifications(false);
+            }
+        }
 
-      return () => {
-          document.removeEventListener("mousedown", handleClickOutside);
-          window.removeEventListener("keydown", handleEscape);
-      };
+        document.addEventListener("mousedown", handleClickOutside);
+        window.addEventListener("keydown", handleEscape);
 
-  }, []);
+        return () => {
+            document.removeEventListener("mousedown", handleClickOutside);
+            window.removeEventListener("keydown", handleEscape);
+        };
+    }, [clearAllConfirmOpen]);
 
   const [analytics, setAnalytics] = useState(null);
   const [stats, setStats] = useState({
@@ -154,186 +202,305 @@ function Dashboard() {
     }
   };
 
-  const fetchNotifications = async () => {
-        try {
-            const response = await apiFetch("/notifications");
-
-            if (!response.ok) return;
-
-            const data = await response.json();
-
-            if (Array.isArray(data)) {
-                setNotifications(data);
-            }
-
-        } catch (error) {
-            console.log(error);
+    const fetchNotifications = useCallback(async ({ reset = true, offset = 0 } = {}) => {
+        if (reset) {
+            setNotificationsLoading(true);
+            setNotificationsError("");
+        } else {
+            setNotificationsLoadingMore(true);
+            setNotificationsError("");
         }
 
+        try {
+            const response = await apiFetch(
+                `/notifications/page?limit=${NOTIFICATIONS_PAGE_SIZE}&offset=${offset}`
+            );
+            const data = await response.json().catch(() => null);
+
+            if (!response.ok || !data || !Array.isArray(data.items)) {
+                setNotificationsError(
+                    data?.detail || "Unable to load notifications."
+                );
+                return;
+            }
+
+            setNotifications((prev) =>
+                reset ? data.items : mergeNotificationPages(prev, data.items)
+            );
+            setUnreadCount(Number(data.unread_count) || 0);
+            setTotalNotificationsCount(Number(data.total_count) || 0);
+            setHasMoreNotifications(Boolean(data.has_more));
+        } catch {
+            setNotificationsError("Unable to load notifications.");
+        } finally {
+            if (reset) {
+                setNotificationsLoading(false);
+            } else {
+                setNotificationsLoadingMore(false);
+            }
+        }
+    }, [NOTIFICATIONS_PAGE_SIZE]);
+
+    const handlePostAnalysisNotifications = useCallback(async () => {
+        await fetchNotifications({ reset: true, offset: 0 });
+        broadcastNotificationsUpdated();
+    }, [fetchNotifications]);
+
+    const setAnalysisIdInUrl = useCallback(
+        (id) => {
+            setSearchParams(
+                (prev) => {
+                    const next = new URLSearchParams(prev);
+                    if (id === null || id === undefined) {
+                        next.delete("analysisId");
+                    } else {
+                        next.set("analysisId", String(id));
+                    }
+                    return next;
+                },
+                { replace: true }
+            );
+        },
+        [setSearchParams]
+    );
+
+    const handleSetHistoryPreview = useCallback(
+        (nextPreview) => {
+            setIsHistoryPreview(nextPreview);
+            if (!nextPreview) {
+                requestGuardRef.current.cancel();
+                setPreviewMeta(null);
+                setAnalysisIdInUrl(null);
+            }
+        },
+        [setAnalysisIdInUrl]
+    );
+
+    const handleMarkNotificationRead = async (item, { silent = false } = {}) => {
+        if (!item || item.id === null || item.id === undefined) return;
+        const id = item.id;
+        setBusyNotificationIds((prev) => ({ ...prev, [id]: true }));
+        try {
+            const response = await apiFetch(
+                `/notifications/${encodePathSegment(id)}/read`,
+                { method: "PATCH" }
+            );
+            const data = await response.json().catch(() => null);
+
+            if (!response.ok) {
+                if (!silent) {
+                    toast.error(data?.detail || "Unable to mark notification as read.");
+                }
+                return;
+            }
+
+            setNotifications((prev) =>
+                prev.map((n) => (n.id === id ? { ...n, is_read: 1 } : n))
+            );
+            if (data && typeof data.unread_count === "number") {
+                setUnreadCount(data.unread_count);
+            }
+            broadcastNotificationsUpdated();
+        } catch {
+            if (!silent) {
+                toast.error("Unable to mark notification as read.");
+            }
+        } finally {
+            setBusyNotificationIds((prev) => {
+                const next = { ...prev };
+                delete next[id];
+                return next;
+            });
+        }
     };
 
-    const markNotificationsAsRead = async () => {
+    const handleMarkAllNotificationsRead = async () => {
+        setNotificationsBusyAll(true);
         try {
             const response = await apiFetch("/notifications/read", {
                 method: "POST",
             });
+            const data = await response.json().catch(() => null);
 
-            if (response.ok) {
-                fetchNotifications();
+            if (!response.ok) {
+                toast.error(data?.detail || "Unable to mark notifications as read.");
+                return;
             }
 
-        } catch (error) {
-            console.log(error);
+            setNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
+            setUnreadCount(0);
+            broadcastNotificationsUpdated();
+            toast.success(
+                data?.updated_count > 0
+                    ? `Marked ${data.updated_count} notification${data.updated_count === 1 ? "" : "s"} as read.`
+                    : "All notifications are already read."
+            );
+        } catch {
+            toast.error("Unable to mark notifications as read.");
+        } finally {
+            setNotificationsBusyAll(false);
         }
+    };
+
+    const handleDeleteNotification = async (item) => {
+        if (!item || item.id === null || item.id === undefined) return;
+        const id = item.id;
+        setBusyNotificationIds((prev) => ({ ...prev, [id]: true }));
+        try {
+            const response = await apiFetch(
+                `/notifications/${encodePathSegment(id)}`,
+                { method: "DELETE" }
+            );
+            const data = await response.json().catch(() => null);
+
+            if (!response.ok) {
+                toast.error(data?.detail || "Unable to delete notification.");
+                return;
+            }
+
+            const nextTotal = Math.max(0, totalNotificationsCount - 1);
+            const nextLength = Math.max(0, notifications.filter((n) => n.id !== id).length);
+            setNotifications((prev) => prev.filter((n) => n.id !== id));
+            setTotalNotificationsCount(nextTotal);
+            setHasMoreNotifications(nextLength < nextTotal);
+            if (data && typeof data.unread_count === "number") {
+                setUnreadCount(data.unread_count);
+            }
+            broadcastNotificationsUpdated();
+        } catch {
+            toast.error("Unable to delete notification.");
+        } finally {
+            setBusyNotificationIds((prev) => {
+                const next = { ...prev };
+                delete next[id];
+                return next;
+            });
+        }
+    };
+
+    const handleClearAllNotifications = async () => {
+        setNotificationsBusyAll(true);
+        try {
+            const response = await apiFetch("/notifications", {
+                method: "DELETE",
+            });
+            const data = await response.json().catch(() => null);
+
+            if (!response.ok) {
+                toast.error(data?.detail || "Unable to clear notifications.");
+                return;
+            }
+
+            setNotifications([]);
+            setUnreadCount(0);
+            setTotalNotificationsCount(0);
+            setHasMoreNotifications(false);
+            setClearAllConfirmOpen(false);
+            broadcastNotificationsUpdated();
+            toast.success("All notifications cleared.");
+        } catch {
+            toast.error("Unable to clear notifications.");
+        } finally {
+            setNotificationsBusyAll(false);
+        }
+    };
+
+    const handleLoadMoreNotifications = () => {
+        if (notificationsLoadingMore || !hasMoreNotifications) return;
+        fetchNotifications({ reset: false, offset: notifications.length });
     };
 
     const handleNotificationClick = async (item) => {
         if (!item || item.type !== "analysis") return;
 
+        // Abort any older in-flight preview fetch so stale responses can never overwrite this click.
+        const { seq, signal } = requestGuardRef.current.begin();
+
         let currentHistory = history;
-        if (!currentHistory || currentHistory.length === 0) {
+        let target = resolveNotificationHistoryTarget(item, currentHistory);
+
+        // Only fetch history list when resolving a legacy notification without history_id.
+        if (target.mode === "legacy" && (!currentHistory || currentHistory.length === 0)) {
             try {
-                const response = await apiFetch("/history");
+                const response = await apiFetch("/history", { signal });
+                if (!requestGuardRef.current.isCurrent(seq, signal)) return;
                 if (response.ok) {
                     const data = await response.json();
+                    if (!requestGuardRef.current.isCurrent(seq, signal)) return;
                     if (Array.isArray(data)) {
                         currentHistory = data;
                         setHistory(data);
+                        target = resolveNotificationHistoryTarget(item, currentHistory);
                     }
                 }
             } catch (err) {
+                if (err?.name === "AbortError" || !requestGuardRef.current.isCurrent(seq, signal)) {
+                    return;
+                }
                 console.error("Failed to load history for notification click", err);
             }
         }
 
-        const prefix = "Resume analyzed for ";
-        let parsedCompany = "";
-        let parsedRole = "";
-        if (item.message && item.message.startsWith(prefix)) {
-            const remainder = item.message.slice(prefix.length);
-            const parts = remainder.split(" - ");
-            if (parts.length >= 2) {
-                parsedCompany = parts[0].trim().toLowerCase();
-                parsedRole = parts.slice(1).join(" - ").trim().toLowerCase();
-            }
-        }
+        if (!requestGuardRef.current.isCurrent(seq, signal)) return;
 
-        // 1. Exact match on analyzed_at === created_at AND matching company/role
-        let matched = currentHistory.find((h) => {
-            if (h.analyzed_at !== item.created_at) return false;
-            if (parsedCompany && parsedRole) {
-                return (
-                    h.company?.trim().toLowerCase() === parsedCompany &&
-                    h.role?.trim().toLowerCase() === parsedRole
-                );
-            }
-            return true;
-        });
-
-        // 2. Exact match on analyzed_at === created_at alone
-        if (!matched) {
-            matched = currentHistory.find((h) => h.analyzed_at === item.created_at);
-        }
-
-        // 3. Close timestamp match (within 2 seconds) with matching company & role
-        if (!matched && parsedCompany && parsedRole && item.created_at) {
-            const notifTime = new Date(item.created_at.replace(" ", "T")).getTime();
-            if (!isNaN(notifTime)) {
-                matched = currentHistory.find((h) => {
-                    if (
-                        h.company?.trim().toLowerCase() !== parsedCompany ||
-                        h.role?.trim().toLowerCase() !== parsedRole
-                    ) {
-                        return false;
-                    }
-                    const histTime = new Date((h.analyzed_at || "").replace(" ", "T")).getTime();
-                    if (isNaN(histTime)) return false;
-                    return Math.abs(notifTime - histTime) <= 2000;
-                });
-            }
-        }
-
-        if (!matched || !matched.id) {
-            toast.error("No matching analysis record found for this notification.");
+        if (!target.historyId) {
+            toast.error(
+                target.mode === "direct"
+                    ? "This analysis record is no longer available."
+                    : "No matching analysis record found for this notification."
+            );
             return;
         }
 
         try {
-            const response = await apiFetch(`/history/result/${encodePathSegment(matched.id)}`);
-            const data = await response.json();
+            const response = await apiFetch(
+                `/history/result/${encodePathSegment(target.historyId)}`,
+                { signal }
+            );
+            if (!requestGuardRef.current.isCurrent(seq, signal)) return;
+            const data = await response.json().catch(() => ({}));
+            if (!requestGuardRef.current.isCurrent(seq, signal)) return;
 
             if (!response.ok) {
-                toast.error(data.detail || "Unable to load saved analysis.");
+                if (target.mode === "direct" && response.status === 404) {
+                    toast.error("This analysis record is no longer available.");
+                } else {
+                    toast.error(data.detail || "Unable to load saved analysis.");
+                }
                 return;
             }
 
-            // Keep saved analysis results visible and unchanged
+            // Fresh metadata strictly from the selected analysis (no leak from previous preview).
+            const matchedHistory = currentHistory.find((h) => h.id === target.historyId) || null;
+            const nextMeta = resolveAuthoritativePreviewMeta({
+                historyId: target.historyId,
+                resultData: data,
+                matchedHistory,
+                notificationItem: item,
+            });
+
+            // Record lastHandledUrlId BEFORE updating the URL so the URL effect skips a duplicate fetch.
+            lastHandledUrlIdRef.current = target.historyId;
             setResult(data);
             setIsHistoryPreview(true);
+            setPreviewMeta(nextMeta);
+            setAnalysisIdInUrl(target.historyId);
             setShowNotifications(false);
 
-            // Restore Analysis Setup UI (company, role, required skills)
-            const targetCompany =
-                data.company || data.target_company || matched.company || "";
-            const targetRole =
-                data.role || data.target_role || matched.role || "";
-
-            const catalogCompanyKey = Object.keys(companyRoles).find(
-                (c) => c.toLowerCase() === targetCompany.trim().toLowerCase()
-            );
-
-            if (catalogCompanyKey) {
-                setCompany(catalogCompanyKey);
-
-                // Verify the role is valid for this company
-                const validRole = companyRoles[catalogCompanyKey]?.find(
-                    (r) => r.toLowerCase() === targetRole.trim().toLowerCase()
-                );
-
-                if (validRole) {
-                    setRole(validRole);
-
-                    // Update Required Skills to reflect the restored role using existing catalog logic
-                    if (
-                        jobDescriptions[catalogCompanyKey] &&
-                        jobDescriptions[catalogCompanyKey][validRole]
-                    ) {
-                        const skills = jobDescriptions[catalogCompanyKey][validRole];
-                        setRequiredSkills(skills);
-                        setJobDescription(skills.join(" "));
-                    } else if (Array.isArray(data.job_skills) && data.job_skills.length > 0) {
-                        setRequiredSkills(data.job_skills);
-                        setJobDescription(data.job_skills.join(" "));
-                    } else {
-                        setRequiredSkills([]);
-                        setJobDescription("");
-                    }
-                } else {
-                    setRole("");
-                    setRequiredSkills([]);
-                    setJobDescription("");
-                    if (targetRole) {
-                        toast.warning(`Role "${targetRole}" is not valid for ${catalogCompanyKey}.`);
-                    }
-                }
-            } else {
-                setRole("");
-                setRequiredSkills([]);
-                setJobDescription("");
-                if (targetCompany) {
-                    toast.warning(`Company "${targetCompany}" could not be found in the catalog.`);
-                }
+            // Mark the clicked unread notification as read (server-confirmed).
+            if (isNotificationUnread(item) && item.id !== null && item.id !== undefined) {
+                handleMarkNotificationRead(item, { silent: true });
             }
         } catch (error) {
+            if (error?.name === "AbortError" || !requestGuardRef.current.isCurrent(seq, signal)) {
+                return;
+            }
             console.error("Error loading notification analysis result", error);
             toast.error("Unable to load saved analysis.");
         }
     };
 
-    const initialResult =
-        location.state?.analysisResult ||
-        location.state?.dashboardState?.result ||
-        null;
+    const initialResult = initialPreview.result;
 
     const {
         loading,
@@ -352,9 +519,167 @@ function Dashboard() {
         fileInputRef,
         fetchHistory,
         fetchDashboardStats,
-        fetchNotifications,
-        setIsHistoryPreview,
+        fetchNotifications: handlePostAnalysisNotifications,
+        setIsHistoryPreview: handleSetHistoryPreview,
     });
+
+    const effectivePreviewMeta = useMemo(() => {
+        if (!isHistoryPreview) {
+            return null;
+        }
+        const matched =
+            previewMeta?.historyId != null
+                ? history.find((h) => h.id === previewMeta.historyId) || null
+                : null;
+        return resolveAuthoritativePreviewMeta({
+            historyId: previewMeta?.historyId ?? null,
+            resultData: result,
+            matchedHistory: matched || (previewMeta ? {
+                id: previewMeta.historyId,
+                company: previewMeta.company,
+                role: previewMeta.role,
+                analyzed_at: previewMeta.analyzedAt,
+            } : null),
+        });
+    }, [isHistoryPreview, previewMeta, result, history]);
+
+    const handleClosePreview = useCallback(() => {
+        // Cancel any in-flight preview fetch so it cannot reopen after closing.
+        requestGuardRef.current.cancel();
+        // Keep lastHandledUrlIdRef as-is until the URL effect observes `analysisIdQuery === null`,
+        // preventing any intermediate render from re-fetching the just-closed ID.
+        setResult(null);
+        setIsHistoryPreview(false);
+        setPreviewMeta(null);
+        setAnalysisIdInUrl(null);
+    }, [setAnalysisIdInUrl, setResult]);
+
+    const handleRestoreSetup = useCallback(() => {
+        const meta = effectivePreviewMeta || previewMeta;
+        const resolved = resolveCatalogSetup(
+            meta?.company || result?.company || result?.target_company || "",
+            meta?.role || result?.role || result?.target_role || "",
+            result?.job_skills,
+            companyRoles,
+            jobDescriptions
+        );
+
+        // Always update company (clears stale company when missing from catalog).
+        // Intentionally does NOT select or upload any previously analyzed PDF.
+        setCompany(resolved.company);
+        setRole(resolved.role);
+        setRequiredSkills(resolved.requiredSkills);
+        setJobDescription(resolved.jobDescription);
+
+        if (resolved.warning) {
+            toast.warning(resolved.warning);
+        } else {
+            toast.success("Analysis setup restored. Upload a PDF to run a new analysis.");
+        }
+    }, [
+        effectivePreviewMeta,
+        previewMeta,
+        result,
+        setCompany,
+        setRole,
+        setRequiredSkills,
+        setJobDescription,
+        toast,
+    ]);
+
+    const handleResetSetup = useCallback(() => {
+        // Cancel pending fetches, clear setup form, exit preview, clear active result, and strip URL param.
+        requestGuardRef.current.cancel();
+        setCompany("");
+        setRole("");
+        setRequiredSkills([]);
+        setJobDescription("");
+        setFile(null);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = "";
+        }
+        setResult(null);
+        setIsHistoryPreview(false);
+        setPreviewMeta(null);
+        setAnalysisIdInUrl(null);
+        toast.info("Analysis setup and active result cleared.");
+    }, [
+        setAnalysisIdInUrl,
+        setCompany,
+        setRole,
+        setRequiredSkills,
+        setJobDescription,
+        setFile,
+        setResult,
+        toast,
+    ]);
+
+    // URL-based persistence: reacts ONLY to URL `analysisId` changes (never to result/isHistoryPreview toggles).
+    useEffect(() => {
+        const evaluation = evaluateUrlAnalysisLoad(
+            analysisIdQuery,
+            lastHandledUrlIdRef.current
+        );
+
+        if (evaluation.action === "clear") {
+            lastHandledUrlIdRef.current = null;
+            return;
+        }
+        if (evaluation.action === "invalid") {
+            lastHandledUrlIdRef.current = null;
+            toast.error("Invalid analysis link.");
+            setAnalysisIdInUrl(null);
+            return;
+        }
+        if (evaluation.action === "skip") {
+            return;
+        }
+
+        const parsedId = evaluation.parsedId;
+        const { seq, signal } = requestGuardRef.current.begin();
+
+        async function loadAnalysisFromUrl() {
+            try {
+                const response = await apiFetch(
+                    `/history/result/${encodePathSegment(parsedId)}`,
+                    { signal }
+                );
+                if (!requestGuardRef.current.isCurrent(seq, signal)) return;
+                const data = await response.json().catch(() => ({}));
+                if (!requestGuardRef.current.isCurrent(seq, signal)) return;
+
+                if (!response.ok) {
+                    const message =
+                        response.status === 403 || response.status === 404
+                            ? "This analysis record is unavailable or you do not have access."
+                            : data?.detail || "Unable to load saved analysis.";
+                    toast.error(message);
+                    lastHandledUrlIdRef.current = null;
+                    setAnalysisIdInUrl(null);
+                    return;
+                }
+
+                lastHandledUrlIdRef.current = parsedId;
+                setResult(data);
+                setIsHistoryPreview(true);
+                setPreviewMeta(
+                    resolveAuthoritativePreviewMeta({
+                        historyId: parsedId,
+                        resultData: data,
+                    })
+                );
+            } catch (error) {
+                if (error?.name === "AbortError" || !requestGuardRef.current.isCurrent(seq, signal)) {
+                    return;
+                }
+                toast.error("Unable to load saved analysis.");
+                lastHandledUrlIdRef.current = null;
+                setAnalysisIdInUrl(null);
+            }
+        }
+
+        loadAnalysisFromUrl();
+    }, [analysisIdQuery, setAnalysisIdInUrl, setResult, toast]);
 
     useEffect(() => {
         if (!result) return;
@@ -389,18 +714,21 @@ function Dashboard() {
 
         loadDashboard();
 
-    }, []);
+    }, [fetchNotifications]);
+
+    useEffect(() => {
+        return subscribeNotificationsUpdated(() => {
+            fetchNotifications({ reset: true, offset: 0 });
+        });
+    }, [fetchNotifications]);
 
     useEffect(() => {
         const handleEsc = (e) => {
             if (e.key === "Escape" && isHistoryPreview) {
-                setResult(null);
-                setIsHistoryPreview(false);
-
-                navigate("/dashboard", {
-                    replace: true,
-                    state: null,
-                });
+                if (clearAllConfirmOpen || showNotifications) {
+                    return;
+                }
+                handleClosePreview();
             }
         };
 
@@ -409,7 +737,7 @@ function Dashboard() {
         return () => {
             window.removeEventListener("keydown", handleEsc);
         };
-    }, [isHistoryPreview, navigate, setResult]);
+    }, [isHistoryPreview, clearAllConfirmOpen, showNotifications, handleClosePreview]);
 
 return (
 <div className="container">
@@ -433,13 +761,18 @@ return (
                         setShowNotifications((prev) => {
                             const next = !prev;
                             if (next) {
-                                markNotificationsAsRead();
+                                // Refresh latest notifications without auto-marking them read.
+                                fetchNotifications({ reset: true, offset: 0 });
                             }
                             return next;
                         });
                     }}
                     title="Notifications"
-                    aria-label="Notifications"
+                    aria-label={
+                        unreadCount > 0
+                            ? `Notifications, ${unreadCount} unread`
+                            : "Notifications"
+                    }
                     aria-expanded={showNotifications}
                 >
                     <svg
@@ -469,7 +802,21 @@ return (
                     <NotificationPopup
                         showNotifications={showNotifications}
                         notifications={notifications}
+                        unreadCount={unreadCount}
+                        totalCount={totalNotificationsCount}
+                        hasMore={hasMoreNotifications}
+                        loading={notificationsLoading}
+                        loadingMore={notificationsLoadingMore}
+                        error={notificationsError}
+                        busyAll={notificationsBusyAll}
+                        busyIds={busyNotificationIds}
                         onNotificationClick={handleNotificationClick}
+                        onMarkOneRead={handleMarkNotificationRead}
+                        onMarkAllRead={handleMarkAllNotificationsRead}
+                        onDeleteOne={handleDeleteNotification}
+                        onClearAllRequest={() => setClearAllConfirmOpen(true)}
+                        onLoadMore={handleLoadMoreNotifications}
+                        onRetry={() => fetchNotifications({ reset: true, offset: 0 })}
                     />
                 </div>
 
@@ -541,6 +888,9 @@ return (
                         showProfileMenu={showProfileMenu}
                         handleLogout={handleLogout}
                         result={result}
+                        isHistoryPreview={isHistoryPreview}
+                        previewMeta={effectivePreviewMeta}
+                        analysisId={effectivePreviewMeta?.historyId ?? null}
                         company={company}
                         role={role}
                         requiredSkills={requiredSkills}
@@ -560,6 +910,12 @@ return (
         loading={loading}
         loadingStep={loadingStep}
         result={result}
+
+        isHistoryPreview={isHistoryPreview}
+        previewMeta={effectivePreviewMeta}
+        onRestoreSetup={handleRestoreSetup}
+        onClosePreview={handleClosePreview}
+        onResetSetup={handleResetSetup}
 
         company={company}
         setCompany={setCompany}
@@ -656,10 +1012,28 @@ return (
 
 <Footer
     result={result}
+    isHistoryPreview={isHistoryPreview}
+    previewMeta={effectivePreviewMeta}
+    analysisId={effectivePreviewMeta?.historyId ?? null}
     company={company}
     role={role}
     requiredSkills={requiredSkills}
     file={file}
+/>
+
+<ConfirmModal
+    open={clearAllConfirmOpen}
+    title="Clear all notifications?"
+    message="This will permanently remove all notifications from your account. Your resume analysis history will not be affected."
+    confirmLabel={notificationsBusyAll ? "Clearing..." : "Clear all"}
+    cancelLabel="Cancel"
+    destructive
+    onConfirm={handleClearAllNotifications}
+    onCancel={() => {
+        if (!notificationsBusyAll) {
+            setClearAllConfirmOpen(false);
+        }
+    }}
 />
 
 </div>

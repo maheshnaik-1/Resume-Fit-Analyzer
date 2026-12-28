@@ -14,8 +14,13 @@ import com.resumeanalyzer.repository.NotificationRepository;
 import com.resumeanalyzer.repository.RefreshTokenRepository;
 import com.resumeanalyzer.repository.ResumeHistoryRepository;
 import com.resumeanalyzer.repository.UserRepository;
+import com.resumeanalyzer.security.AccessTokenRevocationService;
 import com.resumeanalyzer.security.RefreshTokenService;
 import jakarta.servlet.http.Cookie;
+import javax.crypto.SecretKey;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -98,6 +103,7 @@ public class ProfileControllerIntegrationTest {
     @Autowired private RefreshTokenRepository refreshTokenRepository;
     @Autowired private RefreshTokenService refreshTokenService;
     @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private SecretKey jwtSecretKey;
 
     private User alice;
     private User bob;
@@ -280,18 +286,27 @@ public class ProfileControllerIntegrationTest {
                         .content(objectMapper.writeValueAsString(new ChangePasswordRequest(PASSWORD, PASSWORD, PASSWORD))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail", is("New password must be different from your current password.")));
+
+        // Failed password-change attempts must NEVER revoke the user's current access token.
+        mockMvc.perform(get("/profile")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken))
+                .andExpect(status().isOk());
     }
 
     @Test
-    @DisplayName("PUT /profile/password updates BCrypt hash, revokes prior sessions with PASSWORD_CHANGE, and keeps current session active")
+    @DisplayName("PUT /profile/password updates BCrypt hash, immediately revokes prior access/refresh tokens, and keeps current session active")
     void testChangePasswordRotatesCurrentAndRevokesOthers() throws Exception {
         // Create a second login session for Alice (simulating another device)
         MvcResult otherDeviceLogin = loginAs(ALICE_EMAIL, PASSWORD);
+        String otherDeviceAccessToken = objectMapper.readTree(otherDeviceLogin.getResponse().getContentAsString())
+                .get("accessToken").asText();
         Cookie otherDeviceCookie = otherDeviceLogin.getResponse().getCookie("rfa_refresh");
         assertNotNull(otherDeviceCookie);
 
         // Also create a session for Bob to verify isolation
         MvcResult bobLogin = loginAs(BOB_EMAIL, PASSWORD);
+        String bobAccessToken = objectMapper.readTree(bobLogin.getResponse().getContentAsString())
+                .get("accessToken").asText();
         Cookie bobCookie = bobLogin.getResponse().getCookie("rfa_refresh");
         assertNotNull(bobCookie);
 
@@ -306,9 +321,42 @@ public class ProfileControllerIntegrationTest {
                 .andExpect(jsonPath("$.tokenType", is("Bearer")))
                 .andReturn();
 
+        String replacementAccessToken = objectMapper.readTree(changeRes.getResponse().getContentAsString())
+                .get("accessToken").asText();
         Cookie freshCookie = changeRes.getResponse().getCookie("rfa_refresh");
         assertNotNull(freshCookie);
         assertTrue(freshCookie.isHttpOnly());
+
+        // Old access tokens (current device pre-change & other device) are IMMEDIATELY rejected with 401.
+        mockMvc.perform(get("/profile")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/history")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherDeviceAccessToken))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/notifications")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherDeviceAccessToken))
+                .andExpect(status().isUnauthorized());
+
+        // Replacement access token works IMMEDIATELY.
+        mockMvc.perform(get("/profile")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + replacementAccessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email", is(ALICE_EMAIL)));
+
+        // Persistent token_version in SQLite must have incremented to 1, so a brand-new validator
+        // instance (simulating full JVM restart) still rejects both old tokens and accepts the replacement.
+        assertEquals(1L, userRepository.findTokenVersionById(alice.getId()).orElseThrow());
+        assertEquals(0L, userRepository.findTokenVersionById(bob.getId()).orElseThrow());
+
+        NimbusJwtDecoder restartedDecoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
+                .macAlgorithm(MacAlgorithm.HS256)
+                .build();
+        restartedDecoder.setJwtValidator(new AccessTokenRevocationService(userRepository));
+        assertThrows(JwtValidationException.class, () -> restartedDecoder.decode(aliceToken));
+        assertThrows(JwtValidationException.class, () -> restartedDecoder.decode(otherDeviceAccessToken));
+        assertDoesNotThrow(() -> restartedDecoder.decode(replacementAccessToken));
+        assertDoesNotThrow(() -> restartedDecoder.decode(bobAccessToken));
 
         // Prior refresh tokens must be revoked with REASON_PASSWORD_CHANGE
         String oldHash = refreshTokenService.hashToken(aliceRefreshCookie.getValue());
@@ -328,7 +376,10 @@ public class ProfileControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken", not(emptyOrNullString())));
 
-        // Bob's session remains active
+        // Bob's access token and refresh session remain completely active
+        mockMvc.perform(get("/profile")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + bobAccessToken))
+                .andExpect(status().isOk());
         mockMvc.perform(post("/auth/refresh")
                         .header("Origin", ALLOWED_ORIGIN)
                         .cookie(bobCookie))
@@ -390,5 +441,65 @@ public class ProfileControllerIntegrationTest {
         assertEquals(1, resumeHistoryRepository.countByNormalizedEmail(BOB_EMAIL));
         List<Notification> bobNotifs = notificationRepository.findTop10ByEmailOrderByCreatedAtDesc(BOB_EMAIL);
         assertEquals(1, bobNotifs.size());
+    }
+
+    @Test
+    @DisplayName("Migration V3 adds token_version=0 to existing legacy users without altering BCrypt hashes, history, or notifications")
+    void testMigrationV3PreservesLegacyData() throws Exception {
+        Path legacyDb = Path.of("target", "v3_migration_check.db");
+        Files.deleteIfExists(legacyDb);
+        try {
+            String schemaSql = Files.readString(
+                    Path.of("src", "test", "resources", "db", "test_base_schema.sql"),
+                    StandardCharsets.UTF_8
+            );
+            String v3Sql = Files.readString(
+                    Path.of("src", "main", "resources", "db", "migration", "V3__add_user_token_version.sql"),
+                    StandardCharsets.UTF_8
+            );
+            String legacyHash = "$2b$12$abcdefghijklmnopqrstuv1234567890123456789012345678901";
+
+            try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + legacyDb);
+                 Statement stmt = conn.createStatement()) {
+                StringBuilder cleanedSchema = new StringBuilder();
+                for (String line : schemaSql.split("\\R")) {
+                    if (!line.trim().startsWith("--")) {
+                        cleanedSchema.append(line).append('\n');
+                    }
+                }
+                for (String s : cleanedSchema.toString().split(";")) {
+                    if (!s.trim().isEmpty()) stmt.execute(s.trim());
+                }
+                stmt.execute("INSERT INTO users (name, email, password) VALUES ('Legacy', 'legacy@test.local', '" + legacyHash + "')");
+                stmt.execute("INSERT INTO resume_history (email, company, role, ats_score, analyzed_at, result_json) VALUES ('legacy@test.local', 'Google', 'Java Developer', 80.0, '2026-01-01 10:00:00', '{}')");
+                stmt.execute("INSERT INTO notifications (email, message, type, is_read, created_at) VALUES ('legacy@test.local', 'Alert', 'analysis', 0, '2026-01-01 10:00:00')");
+
+                StringBuilder cleanedV3 = new StringBuilder();
+                for (String line : v3Sql.split("\\R")) {
+                    if (!line.trim().startsWith("--")) {
+                        cleanedV3.append(line).append('\n');
+                    }
+                }
+                for (String s : cleanedV3.toString().split(";")) {
+                    if (!s.trim().isEmpty()) stmt.execute(s.trim());
+                }
+
+                try (var rs = stmt.executeQuery("SELECT password, token_version FROM users WHERE email = 'legacy@test.local'")) {
+                    assertTrue(rs.next());
+                    assertEquals(legacyHash, rs.getString("password"));
+                    assertEquals(0L, rs.getLong("token_version"));
+                }
+                try (var rs = stmt.executeQuery("SELECT COUNT(*) FROM resume_history WHERE email = 'legacy@test.local'")) {
+                    assertTrue(rs.next());
+                    assertEquals(1, rs.getInt(1));
+                }
+                try (var rs = stmt.executeQuery("SELECT COUNT(*) FROM notifications WHERE email = 'legacy@test.local'")) {
+                    assertTrue(rs.next());
+                    assertEquals(1, rs.getInt(1));
+                }
+            }
+        } finally {
+            Files.deleteIfExists(legacyDb);
+        }
     }
 }

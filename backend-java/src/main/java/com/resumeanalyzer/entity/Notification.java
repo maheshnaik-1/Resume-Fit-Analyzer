@@ -30,24 +30,32 @@ public class Notification {
     @Column(name = "created_at")
     private String createdAt;
 
+    @Column(name = "history_id")
+    private Long historyId;
+
     public Notification() {
     }
 
     public Notification(String email, String message, String type, Integer isRead, String createdAt) {
-        this.email = email;
-        this.message = message;
-        this.type = type;
-        this.isRead = isRead != null ? isRead : 0;
-        this.createdAt = createdAt;
+        this(null, email, message, type, isRead, createdAt, null);
+    }
+
+    public Notification(String email, String message, String type, Integer isRead, String createdAt, Long historyId) {
+        this(null, email, message, type, isRead, createdAt, historyId);
     }
 
     public Notification(Long id, String email, String message, String type, Integer isRead, String createdAt) {
+        this(id, email, message, type, isRead, createdAt, null);
+    }
+
+    public Notification(Long id, String email, String message, String type, Integer isRead, String createdAt, Long historyId) {
         this.id = id;
         this.email = email;
         this.message = message;
         this.type = type;
         this.isRead = isRead != null ? isRead : 0;
         this.createdAt = createdAt;
+        this.historyId = historyId;
     }
 
     public Long getId() {
@@ -96,5 +104,13 @@ public class Notification {
 
     public void setCreatedAt(String createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Long getHistoryId() {
+        return historyId;
+    }
+
+    public void setHistoryId(Long historyId) {
+        this.historyId = historyId;
     }
 }

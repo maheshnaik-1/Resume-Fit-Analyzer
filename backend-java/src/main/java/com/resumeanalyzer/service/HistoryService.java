@@ -7,6 +7,7 @@ import com.resumeanalyzer.dto.MessageResponse;
 import com.resumeanalyzer.dto.ResumeHistoryItemDto;
 import com.resumeanalyzer.entity.ResumeHistory;
 import com.resumeanalyzer.exception.ResourceNotFoundException;
+import com.resumeanalyzer.repository.NotificationRepository;
 import com.resumeanalyzer.repository.ResumeHistoryRepository;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -21,10 +22,16 @@ import java.util.stream.Collectors;
 public class HistoryService {
 
     private final ResumeHistoryRepository resumeHistoryRepository;
+    private final NotificationRepository notificationRepository;
     private final ObjectMapper objectMapper;
 
-    public HistoryService(ResumeHistoryRepository resumeHistoryRepository, ObjectMapper objectMapper) {
+    public HistoryService(
+            ResumeHistoryRepository resumeHistoryRepository,
+            NotificationRepository notificationRepository,
+            ObjectMapper objectMapper
+    ) {
         this.resumeHistoryRepository = resumeHistoryRepository;
+        this.notificationRepository = notificationRepository;
         this.objectMapper = objectMapper;
     }
 
@@ -90,6 +97,10 @@ public class HistoryService {
 
         assertOwnership(record, ownerEmail);
 
+        String normalizedOwner = ownerEmail != null ? ownerEmail.trim().toLowerCase() : "";
+        // Remove only exact history_id-linked notification(s) owned by this user inside the same transaction.
+        // Legacy notifications (history_id IS NULL), unrelated notifications, and other users' rows stay untouched.
+        notificationRepository.deleteByNormalizedEmailAndHistoryId(normalizedOwner, historyId);
         resumeHistoryRepository.deleteById(historyId);
         return new MessageResponse("History deleted successfully");
     }

@@ -14,6 +14,7 @@ import com.resumeanalyzer.repository.NotificationRepository;
 import com.resumeanalyzer.repository.RefreshTokenRepository;
 import com.resumeanalyzer.repository.ResumeHistoryRepository;
 import com.resumeanalyzer.repository.UserRepository;
+import com.resumeanalyzer.security.AccessTokenRevocationService;
 import com.resumeanalyzer.security.JwtTokenService;
 import com.resumeanalyzer.security.RefreshTokenService;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -36,6 +37,7 @@ public class ProfileService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
     private final RefreshTokenService refreshTokenService;
+    private final AccessTokenRevocationService accessTokenRevocationService;
 
     public ProfileService(
             UserRepository userRepository,
@@ -44,7 +46,8 @@ public class ProfileService {
             RefreshTokenRepository refreshTokenRepository,
             PasswordEncoder passwordEncoder,
             JwtTokenService jwtTokenService,
-            RefreshTokenService refreshTokenService
+            RefreshTokenService refreshTokenService,
+            AccessTokenRevocationService accessTokenRevocationService
     ) {
         this.userRepository = userRepository;
         this.resumeHistoryRepository = resumeHistoryRepository;
@@ -53,6 +56,7 @@ public class ProfileService {
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
         this.refreshTokenService = refreshTokenService;
+        this.accessTokenRevocationService = accessTokenRevocationService;
     }
 
     @Transactional(readOnly = true)
@@ -124,9 +128,10 @@ public class ProfileService {
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.saveAndFlush(user);
 
-        // Revoke ALL existing refresh-token sessions (other tabs/devices must re-authenticate),
-        // then issue a fresh access + refresh pair for the current browser session.
+        // Revoke ALL existing refresh-token sessions and immediately invalidate ALL prior access tokens
+        // (other tabs/devices must re-authenticate), then issue a fresh access + refresh pair for this session.
         refreshTokenService.revokeAllForUser(userId, RefreshToken.REASON_PASSWORD_CHANGE);
+        accessTokenRevocationService.revokeAllAccessTokensForUser(userId);
         RefreshTokenService.IssuedRefreshToken newRefresh = refreshTokenService.issueNewFamily(userId);
         JwtTokenService.IssuedAccessToken newAccess = jwtTokenService.issueAccessToken(user);
 
@@ -150,6 +155,7 @@ public class ProfileService {
         String cleanEmail = normalizeEmail(user.getEmail());
 
         // Delete dependent records explicitly in one atomic transaction.
+        // Deleting the users row immediately causes AccessTokenRevocationService to reject any existing JWT.
         refreshTokenRepository.deleteByUserId(userId);
         notificationRepository.deleteByNormalizedEmail(cleanEmail);
         resumeHistoryRepository.deleteByNormalizedEmail(cleanEmail);

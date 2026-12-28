@@ -1,6 +1,7 @@
 package com.resumeanalyzer.config;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import com.resumeanalyzer.security.AccessTokenRevocationService;
 import com.resumeanalyzer.security.RestAccessDeniedHandler;
 import com.resumeanalyzer.security.RestAuthenticationEntryPoint;
 import org.slf4j.Logger;
@@ -80,12 +81,16 @@ public class SecurityConfig {
     }
 
     @Bean
-    public JwtDecoder jwtDecoder(SecretKey jwtSecretKey, JwtProperties properties) {
+    public JwtDecoder jwtDecoder(
+            SecretKey jwtSecretKey,
+            JwtProperties properties,
+            AccessTokenRevocationService accessTokenRevocationService
+    ) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
         OAuth2TokenValidator<Jwt> issuerValidator = JwtValidators.createDefaultWithIssuer(properties.getIssuer());
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(issuerValidator));
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(issuerValidator, accessTokenRevocationService));
         return decoder;
     }
 

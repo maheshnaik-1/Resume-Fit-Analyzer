@@ -1,11 +1,15 @@
 import { useNavigate } from "react-router-dom";
 import "../styles/profile.css";
 import { useAuth } from "../context/AuthContext";
+import { buildDashboardRouteState } from "../utils/previewState";
 
 function ProfileMenu({
     showProfileMenu,
     handleLogout,
     result,
+    isHistoryPreview = false,
+    previewMeta = null,
+    analysisId = null,
     company,
     role,
     requiredSkills,
@@ -20,32 +24,24 @@ function ProfileMenu({
     const email = user?.email || "";
     const initial = name ? name.charAt(0).toUpperCase() : "U";
 
-    const handleHistoryNavigation = () => {
-        navigate("/history", {
-            state: {
-                dashboardState: {
-                    result,
-                    company,
-                    role,
-                    requiredSkills,
-                    fileName: file?.name,
-                },
-            },
+    const buildNavState = () =>
+        buildDashboardRouteState({
+            result,
+            isHistoryPreview,
+            previewMeta,
+            analysisId,
+            company,
+            role,
+            requiredSkills,
+            fileName: file?.name,
         });
+
+    const handleHistoryNavigation = () => {
+        navigate("/history", { state: buildNavState() });
     };
 
     const handleProfileNavigation = () => {
-        navigate("/profile", {
-            state: {
-                dashboardState: {
-                    result,
-                    company,
-                    role,
-                    requiredSkills,
-                    fileName: file?.name,
-                },
-            },
-        });
+        navigate("/profile", { state: buildNavState() });
     };
 
     return (

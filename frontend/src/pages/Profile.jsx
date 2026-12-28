@@ -5,6 +5,7 @@ import "../styles/themes.css";
 import { apiFetch } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import { buildDashboardReturnUrl } from "../utils/previewState";
 import ConfirmModal from "../components/ConfirmModal";
 
 function Profile() {
@@ -208,7 +209,11 @@ function Profile() {
                 <button
                     type="button"
                     className="profile-back-btn"
-                    onClick={() => navigate("/dashboard", { state: location.state })}
+                    onClick={() =>
+                        navigate(buildDashboardReturnUrl(location.state), {
+                            state: location.state,
+                        })
+                    }
                     aria-label="Back to Dashboard"
                 >
                     <svg

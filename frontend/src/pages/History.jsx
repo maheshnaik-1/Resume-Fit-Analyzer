@@ -11,6 +11,11 @@ import {
     parseHistoryDate,
     toggleComparisonSelection,
 } from "../utils/historyUtils";
+import {
+    broadcastNotificationsUpdated,
+    buildPreviewMeta,
+} from "../utils/notificationUtils";
+import { buildDashboardReturnUrl } from "../utils/previewState";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import ConfirmModal from "../components/ConfirmModal";
@@ -266,9 +271,11 @@ function History(){
                 return;
             }
 
-            navigate("/dashboard", {
+            const row = history.find((item) => item.id === historyId) || null;
+            navigate(`/dashboard?analysisId=${encodePathSegment(historyId)}`, {
                 state: {
-                    analysisResult: data
+                    analysisResult: data,
+                    previewMeta: buildPreviewMeta(historyId, data, row),
                 }
             });
 
@@ -337,6 +344,7 @@ function History(){
             }
 
             toast.success("Analysis deleted.");
+            broadcastNotificationsUpdated();
             fetchHistory();
         } catch (error) {
             console.log(error);
@@ -354,7 +362,7 @@ function History(){
                 type="button"
                 className="history-back-btn"
                 onClick={() =>
-                    navigate("/dashboard", {
+                    navigate(buildDashboardReturnUrl(location.state), {
                         state: location.state,
                     })
                 }

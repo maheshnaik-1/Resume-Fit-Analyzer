@@ -1,8 +1,12 @@
 import { useNavigate } from "react-router-dom";
 import "../styles/footer.css";
+import { buildDashboardRouteState } from "../utils/previewState";
 
 function Footer({
     result,
+    isHistoryPreview = false,
+    previewMeta = null,
+    analysisId = null,
     company,
     role,
     requiredSkills,
@@ -16,15 +20,16 @@ function Footer({
 
     const handleHistoryNavigation = () => {
         navigate("/history", {
-            state: {
-                dashboardState: {
-                    result,
-                    company,
-                    role,
-                    requiredSkills,
-                    fileName: file?.name,
-                },
-            },
+            state: buildDashboardRouteState({
+                result,
+                isHistoryPreview,
+                previewMeta,
+                analysisId,
+                company,
+                role,
+                requiredSkills,
+                fileName: file?.name,
+            }),
         });
     };
 
@@ -67,7 +72,7 @@ function Footer({
                 <div className="footer-tech">
                     <span className="footer-section-label">Architecture</span>
                     <p className="footer-tech-stack">
-                        React • FastAPI • SQLite • Python
+                        Java • Spring Boot • SQLite • React
                     </p>
                 </div>
             </div>

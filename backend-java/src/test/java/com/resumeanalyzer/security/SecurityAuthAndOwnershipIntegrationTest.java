@@ -449,6 +449,16 @@ public class SecurityAuthAndOwnershipIntegrationTest {
 
         assertEquals(0, refreshTokenRepository.countByUserIdAndRevokedAtIsNull(alice.getId()));
         assertEquals(bobBefore, refreshTokenRepository.countByUserIdAndRevokedAtIsNull(bob.getId()));
+
+        // Persistent token_version increment immediately invalidates Alice's existing access token; Bob stays active.
+        assertTrue(userRepository.findTokenVersionById(alice.getId()).orElseThrow() >= 1L);
+        assertEquals(0L, userRepository.findTokenVersionById(bob.getId()).orElseThrow());
+        mockMvc.perform(get("/history")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/history")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + bobToken))
+                .andExpect(status().isOk());
     }
 
     @Test

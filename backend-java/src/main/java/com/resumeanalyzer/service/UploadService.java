@@ -8,10 +8,11 @@ import com.resumeanalyzer.dto.ResumeImprovementDto;
 import com.resumeanalyzer.entity.Notification;
 import com.resumeanalyzer.entity.ResumeHistory;
 import com.resumeanalyzer.exception.InvalidFileException;
-import com.resumeanalyzer.repository.NotificationRepository;
 import com.resumeanalyzer.repository.ResumeHistoryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
@@ -30,8 +31,9 @@ public class UploadService {
     private final AnalysisAssemblyService analysisAssemblyService;
     private final ResumeImprovementService resumeImprovementService;
     private final ResumeHistoryRepository resumeHistoryRepository;
-    private final NotificationRepository notificationRepository;
+    private final NotificationService notificationService;
     private final ObjectMapper objectMapper;
+    private final TransactionTemplate transactionTemplate;
 
     @Autowired
     public UploadService(
@@ -39,15 +41,17 @@ public class UploadService {
             AnalysisAssemblyService analysisAssemblyService,
             ResumeImprovementService resumeImprovementService,
             ResumeHistoryRepository resumeHistoryRepository,
-            NotificationRepository notificationRepository,
-            ObjectMapper objectMapper
+            NotificationService notificationService,
+            ObjectMapper objectMapper,
+            PlatformTransactionManager transactionManager
     ) {
         this.pdfExtractorService = pdfExtractorService;
         this.analysisAssemblyService = analysisAssemblyService;
         this.resumeImprovementService = resumeImprovementService;
         this.resumeHistoryRepository = resumeHistoryRepository;
-        this.notificationRepository = notificationRepository;
+        this.notificationService = notificationService;
         this.objectMapper = objectMapper;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     public AnalysisResponseDto processUpload(
@@ -74,29 +78,17 @@ public class UploadService {
         String displayCompany = toTitleCase(cleanCompany);
         String jd = jobDescription != null ? jobDescription : "";
 
-        // 2. Extract and Validate PDF Text (Timer starts as in Python V1.0)
+        // 2. Extract PDF text and run deterministic analysis OUTSIDE any DB write transaction.
         long startTime = System.nanoTime();
         String resumeText = pdfExtractorService.extractText(file);
-
         String nowFormatted = LocalDateTime.now().format(TIMESTAMP_FORMATTER);
 
-        // 3. Save Notification (Before timer stops, exactly matching Python V1.0 line 767)
-        Notification notification = new Notification(
-                cleanEmail,
-                "Resume analyzed for " + displayCompany + " - " + cleanRole,
-                "analysis",
-                0,
-                nowFormatted
-        );
-        notificationRepository.save(notification);
-
-        // 4. Calculate Execution Timing (round to 2 decimal places)
         double elapsedSeconds = (System.nanoTime() - startTime) / 1_000_000_000.0;
         double analysisTime = BigDecimal.valueOf(elapsedSeconds)
                 .setScale(2, RoundingMode.HALF_EVEN)
                 .doubleValue();
 
-        // 5. Query Historical Best Resume and Improvement BEFORE saving current analysis (Exact Python V1.0 parity)
+        // Query historical best resume & improvement BEFORE saving the current analysis (exact parity).
         Optional<ResumeHistory> bestHistory = resumeHistoryRepository.findFirstByEmailOrderByAtsScoreDesc(cleanEmail);
         BestResumeDto bestResume = bestHistory.map(h -> new BestResumeDto(
                 h.getCompany(),
@@ -112,7 +104,6 @@ public class UploadService {
         );
         ResumeImprovementDto resumeImprovement = resumeImprovementService.calculateResumeImprovement(top3Recent);
 
-        // 6. Assemble Analysis Response DTO
         String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "";
         AnalysisResponseDto response = analysisAssemblyService.assembleAnalysis(
                 originalFilename,
@@ -125,7 +116,6 @@ public class UploadService {
                 resumeImprovement
         );
 
-        // 7. Serialize Result JSON and Save Resume History
         String resultJson;
         try {
             resultJson = objectMapper.writeValueAsString(response);
@@ -133,15 +123,28 @@ public class UploadService {
             throw new IllegalStateException("Failed to serialize analysis result.", e);
         }
 
-        ResumeHistory history = new ResumeHistory(
-                cleanEmail,
-                displayCompany,
-                cleanRole,
-                response.getAtsScore(),
-                nowFormatted,
-                resultJson
-        );
-        resumeHistoryRepository.save(history);
+        // 3. Persist ResumeHistory and its linked Notification atomically in one short transaction.
+        transactionTemplate.executeWithoutResult(status -> {
+            ResumeHistory history = new ResumeHistory(
+                    cleanEmail,
+                    displayCompany,
+                    cleanRole,
+                    response.getAtsScore(),
+                    nowFormatted,
+                    resultJson
+            );
+            ResumeHistory savedHistory = resumeHistoryRepository.saveAndFlush(history);
+
+            Notification notification = new Notification(
+                    cleanEmail,
+                    "Resume analyzed for " + displayCompany + " - " + cleanRole,
+                    "analysis",
+                    0,
+                    nowFormatted,
+                    savedHistory.getId()
+            );
+            notificationService.saveNotificationIfAbsent(notification);
+        });
 
         return response;
     }

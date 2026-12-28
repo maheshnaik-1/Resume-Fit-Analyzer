@@ -6,12 +6,19 @@ import AnalyzeButton from "./AnalyzeButton";
 import ResultsSection from "./ResultsSection";
 import HeroPlaceholder from "./HeroPlaceholder";
 import DashboardSkeleton from "./DashboardSkeleton";
+import { formatNotificationTimestamp } from "../utils/notificationUtils";
 
 function DashboardBody({
     showResults,
     loading,
     loadingStep,
     result,
+
+    isHistoryPreview = false,
+    previewMeta = null,
+    onRestoreSetup,
+    onClosePreview,
+    onResetSetup,
 
     company,
     setCompany,
@@ -34,6 +41,20 @@ function DashboardBody({
     jobDescriptions,
     companyRoles
 }) {
+    const hasSetupInput = Boolean(
+        company ||
+        role ||
+        file ||
+        result ||
+        (Array.isArray(requiredSkills) && requiredSkills.length > 0)
+    );
+    const previewCompany =
+        previewMeta?.company || result?.company || result?.target_company || "Unknown company";
+    const previewRole =
+        previewMeta?.role || result?.role || result?.target_role || "Unknown role";
+    const previewDate = previewMeta?.analyzedAt
+        ? formatNotificationTimestamp(previewMeta.analyzedAt)
+        : "";
 
     return (
 
@@ -42,8 +63,22 @@ function DashboardBody({
     <div className={`analysis-setup-card ${loading ? "loading-sidebar" : ""}`}>
 
         <div className="setup-header">
-            <h2>⚡ Analysis Setup</h2>
-            <p>Select target role & upload resume</p>
+            <div className="setup-header-copy">
+                <h2>⚡ Analysis Setup</h2>
+                <p>Select target role & upload resume</p>
+            </div>
+            {onResetSetup && (
+                <button
+                    type="button"
+                    className="setup-reset-btn"
+                    onClick={onResetSetup}
+                    disabled={loading || !hasSetupInput}
+                    aria-label="Reset analysis setup and active result"
+                    title="Clear company, role, required skills, selected file, and active result"
+                >
+                    Reset
+                </button>
+            )}
         </div>
 
         <div className="setup-grid">
@@ -119,6 +154,44 @@ function DashboardBody({
                         showResults ? "show" : ""
                     }`}
                 >
+                    {isHistoryPreview && (
+                        <div className="preview-banner" role="status" aria-label="Saved analysis preview">
+                            <div className="preview-banner-info">
+                                <span className="preview-banner-badge">Saved Analysis</span>
+                                <span className="preview-banner-meta">
+                                    <strong>{previewCompany}</strong>
+                                    {" · "}
+                                    <span>{previewRole}</span>
+                                    {previewDate && (
+                                        <>
+                                            {" · "}
+                                            <span className="preview-banner-date">{previewDate}</span>
+                                        </>
+                                    )}
+                                </span>
+                            </div>
+                            <div className="preview-banner-actions">
+                                {onRestoreSetup && (
+                                    <button
+                                        type="button"
+                                        className="preview-banner-btn preview-banner-btn-primary"
+                                        onClick={onRestoreSetup}
+                                    >
+                                        Restore Setup
+                                    </button>
+                                )}
+                                {onClosePreview && (
+                                    <button
+                                        type="button"
+                                        className="preview-banner-btn"
+                                        onClick={onClosePreview}
+                                    >
+                                        Close Preview
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    )}
                     <ResultsSection
                         result={result}
                     />

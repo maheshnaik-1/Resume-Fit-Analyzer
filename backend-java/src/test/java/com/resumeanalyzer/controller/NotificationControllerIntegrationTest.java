@@ -104,7 +104,8 @@ public class NotificationControllerIntegrationTest {
                 .andExpect(jsonPath("$[0].created_at", is("2026-10-12 10:00:00")))
                 .andExpect(jsonPath("$[0].type", is("analysis")))
                 .andExpect(jsonPath("$[0].is_read", is(0)))
-                .andExpect(jsonPath("$[0].id").doesNotExist())
+                .andExpect(jsonPath("$[0].id").isNumber())
+                .andExpect(jsonPath("$[0].history_id").value(nullValue()))
                 .andExpect(jsonPath("$[9].message", is("Notification 3")));
     }
 

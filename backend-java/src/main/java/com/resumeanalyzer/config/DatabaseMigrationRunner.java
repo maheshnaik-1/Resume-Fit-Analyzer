@@ -36,6 +36,16 @@ public class DatabaseMigrationRunner {
                     "V1",
                     "Create refresh_tokens table and indexes",
                     "db/migration/V1__create_refresh_tokens.sql"
+            ),
+            new Migration(
+                    "V2",
+                    "Add nullable history_id and notification indexes",
+                    "db/migration/V2__add_notification_history_id_and_indexes.sql"
+            ),
+            new Migration(
+                    "V3",
+                    "Add persistent token_version column to users",
+                    "db/migration/V3__add_user_token_version.sql"
             )
     );
 
