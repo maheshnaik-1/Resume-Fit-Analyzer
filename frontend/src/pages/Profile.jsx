@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "../styles/profilePage.css";
 import "../styles/themes.css";
@@ -7,6 +7,8 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { buildDashboardReturnUrl } from "../utils/previewState";
 import ConfirmModal from "../components/ConfirmModal";
+
+const AiSettingsCard = lazy(() => import("../components/AiSettingsCard"));
 
 function Profile() {
     const navigate = useNavigate();
@@ -370,6 +372,16 @@ function Profile() {
                             </div>
                         </form>
                     </section>
+
+                    <Suspense
+                        fallback={
+                            <section className="profile-card" aria-busy="true">
+                                <p className="profile-card-desc">Loading AI settings...</p>
+                            </section>
+                        }
+                    >
+                        <AiSettingsCard />
+                    </Suspense>
 
                     <section className="profile-card profile-card-danger" aria-labelledby="delete-account-heading">
                         <h2 id="delete-account-heading">Delete Account</h2>
