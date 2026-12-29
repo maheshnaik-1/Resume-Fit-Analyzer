@@ -45,6 +45,7 @@ function Dashboard() {
         return fileName ? { name: fileName } : null;
     });
     const [jobDescription, setJobDescription] = useState("");
+    const [includeEvidence, setIncludeEvidence] = useState(false);
     const [company, setCompany] = useState(
         () => location.state?.dashboardState?.company || ""
     );
@@ -516,6 +517,7 @@ function Dashboard() {
         company,
         role,
         jobDescription,
+        includeEvidence,
         fileInputRef,
         fetchHistory,
         fetchDashboardStats,
@@ -594,6 +596,7 @@ function Dashboard() {
         setRole("");
         setRequiredSkills([]);
         setJobDescription("");
+        setIncludeEvidence(false);
         setFile(null);
         if (fileInputRef.current) {
             fileInputRef.current.value = "";
@@ -609,6 +612,7 @@ function Dashboard() {
         setRole,
         setRequiredSkills,
         setJobDescription,
+        setIncludeEvidence,
         setFile,
         setResult,
         toast,
@@ -927,6 +931,9 @@ return (
         setRequiredSkills={setRequiredSkills}
 
         setJobDescription={setJobDescription}
+
+        includeEvidence={includeEvidence}
+        setIncludeEvidence={setIncludeEvidence}
 
         file={file}
         setFile={setFile}

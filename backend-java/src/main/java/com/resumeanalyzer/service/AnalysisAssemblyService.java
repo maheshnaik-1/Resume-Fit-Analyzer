@@ -9,6 +9,8 @@ import com.resumeanalyzer.dto.ResumeSummaryDto;
 import com.resumeanalyzer.dto.RoleMatchDto;
 import com.resumeanalyzer.dto.ScoreBreakdownDto;
 import com.resumeanalyzer.dto.SkillAnalysisResultDto;
+import com.resumeanalyzer.service.evidence.SkillEvidenceLedger;
+import com.resumeanalyzer.service.evidence.SkillEvidenceSummaryMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -55,6 +57,30 @@ public class AnalysisAssemblyService {
             double analysisTime,
             BestResumeDto bestResume,
             ResumeImprovementDto resumeImprovement
+    ) {
+        return assembleAnalysis(
+                filename,
+                resumeText,
+                jobDescription,
+                company,
+                role,
+                analysisTime,
+                bestResume,
+                resumeImprovement,
+                false
+        );
+    }
+
+    public AnalysisResponseDto assembleAnalysis(
+            String filename,
+            String resumeText,
+            String jobDescription,
+            String company,
+            String role,
+            double analysisTime,
+            BestResumeDto bestResume,
+            ResumeImprovementDto resumeImprovement,
+            boolean includeEvidence
     ) {
         String cleanCompany = company != null ? company.trim() : "";
         String cleanRole = role != null ? role.trim() : "";
@@ -129,7 +155,7 @@ public class AnalysisAssemblyService {
         );
 
         // 8. Construct Final Response DTO
-        return new AnalysisResponseDto(
+        AnalysisResponseDto response = new AnalysisResponseDto(
                 filename != null ? filename : "",
                 displayCompany,
                 cleanRole,
@@ -149,6 +175,14 @@ public class AnalysisAssemblyService {
                 bestResume,
                 resumeImprovement
         );
+
+        // 9. Optional, transient sanitized evidence summaries (executed ONLY when explicitly requested)
+        if (includeEvidence) {
+            SkillEvidenceLedger ledger = skillEngineService.extractEvidence(text);
+            response.setSkillEvidence(SkillEvidenceSummaryMapper.toSummaries(ledger));
+        }
+
+        return response;
     }
 
     public AnalysisResponseDto assembleAnalysis(

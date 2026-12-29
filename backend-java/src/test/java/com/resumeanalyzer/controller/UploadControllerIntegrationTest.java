@@ -36,6 +36,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -75,7 +76,14 @@ public class UploadControllerIntegrationTest {
     }
 
     private void cleanTestData() {
-        List<String> testEmails = List.of("candidate@example.com", "fresh_upload_user@example.com", "user@example.com", "testuser@example.com");
+        List<String> testEmails = List.of(
+                "candidate@example.com",
+                "fresh_upload_user@example.com",
+                "user@example.com",
+                "testuser@example.com",
+                "evidence_owner@example.com",
+                "evidence_other@example.com"
+        );
         for (String email : testEmails) {
             List<ResumeHistory> histories = resumeHistoryRepository.findByEmail(email);
             if (!histories.isEmpty()) {
@@ -97,14 +105,22 @@ public class UploadControllerIntegrationTest {
     }
 
     private byte[] createSamplePdf(String content) throws IOException {
+        return createMultiLinePdf(content);
+    }
+
+    private byte[] createMultiLinePdf(String... lines) throws IOException {
         try (PDDocument document = new PDDocument()) {
             PDPage page = new PDPage();
             document.addPage(page);
             try (PDPageContentStream stream = new PDPageContentStream(document, page)) {
                 stream.beginText();
-                stream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
-                stream.newLineAtOffset(50, 700);
-                stream.showText(content);
+                stream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 11);
+                stream.setLeading(14.5f);
+                stream.newLineAtOffset(50, 740);
+                for (String line : lines) {
+                    stream.showText(line);
+                    stream.newLine();
+                }
                 stream.endText();
             }
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -375,5 +391,163 @@ public class UploadControllerIntegrationTest {
         assertEquals("Amazon", secondRoot.get("best_resume").get("company").asText());
         assertFalse(secondRoot.get("resume_improvement").isNull());
         assertEquals(1, secondRoot.get("resume_improvement").get("history").size());
+    }
+
+    @Test
+    @DisplayName("13. Default and includeEvidence=false omit skill_evidence in HTTP response and SQLite")
+    void testEvidenceOmittedByDefaultAndWhenExplicitlyFalse() throws Exception {
+        String header = authHeaderFor("evidence_owner@example.com");
+        byte[] pdfBytes = createMultiLinePdf(
+                "SKILLS",
+                "Java, Spring Boot, SQL",
+                "PROJECTS",
+                "Built REST APIs using MySQL and Git."
+        );
+        MockMultipartFile file = new MockMultipartFile("file", "resume.pdf", "application/pdf", pdfBytes);
+
+        // Default (no includeEvidence parameter)
+        MvcResult defaultRes = mockMvc.perform(multipart("/upload")
+                        .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, header)
+                        .param("company", "Google")
+                        .param("role", "Java Developer"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode defaultRoot = objectMapper.readTree(defaultRes.getResponse().getContentAsString());
+        assertEquals(18, defaultRoot.size());
+        assertFalse(defaultRoot.has("skill_evidence"));
+
+        // Explicit includeEvidence=false
+        MvcResult falseRes = mockMvc.perform(multipart("/upload")
+                        .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, header)
+                        .param("company", "Google")
+                        .param("role", "Java Developer")
+                        .param("includeEvidence", "false"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode falseRoot = objectMapper.readTree(falseRes.getResponse().getContentAsString());
+        assertEquals(18, falseRoot.size());
+        assertFalse(falseRoot.has("skill_evidence"));
+
+        List<ResumeHistory> histories = resumeHistoryRepository.findByEmail("evidence_owner@example.com");
+        assertEquals(2, histories.size());
+        for (ResumeHistory h : histories) {
+            assertFalse(h.getResultJson().contains("skill_evidence"));
+        }
+    }
+
+    @Test
+    @DisplayName("14. includeEvidence=true returns sanitized transient evidence, never persists it, and keeps ATS parity")
+    void testEvidenceOptInPrivacyTransienceAndParity() throws Exception {
+        String ownerHeader = authHeaderFor("evidence_owner@example.com");
+        String otherHeader = authHeaderFor("evidence_other@example.com");
+
+        byte[] pdfBytes = createMultiLinePdf(
+                "SUMMARY",
+                "Interested in learning Python for secret.canary@example.com",
+                "SKILLS",
+                "Java, K8s",
+                "PROJECTS",
+                "Built REST APIs using Spring Boot for CLIENT_NDA_OMEGA_999 555-0199-CANARY",
+                "EXPERIENCE",
+                "Our company migrated infrastructure to AWS.",
+                "Keywords: Docker",
+                "CERTIFICATIONS",
+                "Azure Fundamentals"
+        );
+        MockMultipartFile file = new MockMultipartFile("file", "resume.pdf", "application/pdf", pdfBytes);
+
+        // Baseline without evidence
+        MvcResult baseRes = mockMvc.perform(multipart("/upload")
+                        .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, ownerHeader)
+                        .param("company", "Google")
+                        .param("role", "Java Developer"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode baseRoot = objectMapper.readTree(baseRes.getResponse().getContentAsString());
+
+        // Opt-in with includeEvidence=true
+        MvcResult optInRes = mockMvc.perform(multipart("/upload")
+                        .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, ownerHeader)
+                        .param("company", "Google")
+                        .param("role", "Java Developer")
+                        .param("includeEvidence", "true"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String optInBody = optInRes.getResponse().getContentAsString();
+        JsonNode optInRoot = objectMapper.readTree(optInBody);
+
+        // Exact ATS & role match parity
+        assertEquals(baseRoot.get("ats_score").asDouble(), optInRoot.get("ats_score").asDouble(), 0.001);
+        assertEquals(baseRoot.get("matched_skills"), optInRoot.get("matched_skills"));
+        assertEquals(baseRoot.get("missing_skills"), optInRoot.get("missing_skills"));
+        assertEquals(baseRoot.get("top_matches"), optInRoot.get("top_matches"));
+        assertEquals(baseRoot.get("recommended_roles"), optInRoot.get("recommended_roles"));
+
+        // Sanitized evidence array present
+        assertTrue(optInRoot.has("skill_evidence"));
+        JsonNode evidence = optInRoot.get("skill_evidence");
+        assertTrue(evidence.isArray());
+        assertTrue(evidence.size() >= 6);
+
+        // Zero raw resume text / PII / internal metadata leaked anywhere in response
+        assertFalse(optInBody.contains("secret.canary@example.com"));
+        assertFalse(optInBody.contains("CLIENT_NDA_OMEGA_999"));
+        assertFalse(optInBody.contains("555-0199-CANARY"));
+        assertFalse(optInBody.contains("matchedText"));
+        assertFalse(optInBody.contains("sourceLine"));
+        assertFalse(optInBody.contains("aliasRule"));
+        assertFalse(optInBody.contains("guardRuleId"));
+        assertFalse(optInBody.contains("K8s"));
+
+        // Strictly transient: SQLite resume_history.result_json MUST NOT contain skill_evidence
+        List<ResumeHistory> histories = resumeHistoryRepository.findByEmail("evidence_owner@example.com");
+        assertEquals(2, histories.size());
+        for (ResumeHistory h : histories) {
+            assertFalse(h.getResultJson().contains("skill_evidence"),
+                    "skill_evidence must never be persisted to SQLite resume_history.result_json");
+        }
+
+        // Historical record retrieval returns clean result without skill_evidence for owner, and rejects other user
+        Long savedId = histories.stream().map(ResumeHistory::getId).max(Long::compareTo).orElseThrow();
+        MvcResult historyRes = mockMvc.perform(get("/history/result/" + savedId)
+                        .header(HttpHeaders.AUTHORIZATION, ownerHeader))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertFalse(objectMapper.readTree(historyRes.getResponse().getContentAsString()).has("skill_evidence"));
+
+        mockMvc.perform(get("/history/result/" + savedId)
+                        .header(HttpHeaders.AUTHORIZATION, otherHeader))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("15. includeEvidence=true enforces authentication and ownership boundaries")
+    void testEvidenceOptInAuthAndOwnership() throws Exception {
+        byte[] pdfBytes = createSamplePdf("SKILLS: Java, Spring Boot, SQL");
+        MockMultipartFile file = new MockMultipartFile("file", "resume.pdf", "application/pdf", pdfBytes);
+
+        // Unauthenticated -> 401
+        mockMvc.perform(multipart("/upload")
+                        .file(file)
+                        .param("company", "Google")
+                        .param("role", "Java Developer")
+                        .param("includeEvidence", "true"))
+                .andExpect(status().isUnauthorized());
+
+        // Mismatched legacy email -> 403
+        mockMvc.perform(multipart("/upload")
+                        .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, authHeaderFor("evidence_owner@example.com"))
+                        .param("email", "evidence_other@example.com")
+                        .param("company", "Google")
+                        .param("role", "Java Developer")
+                        .param("includeEvidence", "true"))
+                .andExpect(status().isForbidden());
     }
 }

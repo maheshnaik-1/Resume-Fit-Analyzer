@@ -63,7 +63,9 @@ public class UploadController {
             @Parameter(description = "Target company name", required = true)
             @RequestParam(value = "company", required = false, defaultValue = "") String company,
             @Parameter(description = "Target job role name", required = true)
-            @RequestParam(value = "role", required = false, defaultValue = "") String role
+            @RequestParam(value = "role", required = false, defaultValue = "") String role,
+            @Parameter(description = "Optional opt-in flag to include transient, sanitized skill evidence summaries in the response (default false; never persisted)")
+            @RequestParam(value = "includeEvidence", required = false, defaultValue = "false") boolean includeEvidence
     ) {
         // Resolve authoritative current user strictly from immutable JWT userId -> DB lookup.
         AuthenticatedUser currentUser = currentUserService.requireCurrentUser();
@@ -75,7 +77,8 @@ public class UploadController {
                 jobDescription,
                 currentUser.normalizedEmail(),
                 company,
-                role
+                role,
+                includeEvidence
         );
         return ResponseEntity.ok(response);
     }

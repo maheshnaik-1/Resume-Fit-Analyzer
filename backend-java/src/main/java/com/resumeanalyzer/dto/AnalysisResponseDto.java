@@ -1,5 +1,6 @@
 package com.resumeanalyzer.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import java.util.Objects;
@@ -52,6 +53,10 @@ public class AnalysisResponseDto {
 
     @JsonProperty("resume_improvement")
     private ResumeImprovementDto resumeImprovement;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty("skill_evidence")
+    private List<SkillEvidenceSummaryDto> skillEvidence;
 
     public AnalysisResponseDto() {
     }
@@ -240,6 +245,41 @@ public class AnalysisResponseDto {
         this.resumeImprovement = resumeImprovement;
     }
 
+    public List<SkillEvidenceSummaryDto> getSkillEvidence() {
+        return skillEvidence;
+    }
+
+    public void setSkillEvidence(List<SkillEvidenceSummaryDto> skillEvidence) {
+        this.skillEvidence = skillEvidence;
+    }
+
+    /**
+     * Returns a shallow copy with transient {@code skillEvidence} omitted so persisted
+     * {@code resume_history.result_json} records never retain evidence summaries.
+     */
+    public AnalysisResponseDto withoutSkillEvidence() {
+        return new AnalysisResponseDto(
+                filename,
+                company,
+                role,
+                targetCompany,
+                targetRole,
+                resumeSummary,
+                jobSkills,
+                matchedSkills,
+                missingSkills,
+                atsScore,
+                scoreBreakdown,
+                recommendedRoles,
+                topMatches,
+                analysisTime,
+                resumeHealth,
+                suggestions,
+                bestResume,
+                resumeImprovement
+        );
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -262,7 +302,8 @@ public class AnalysisResponseDto {
                 Objects.equals(resumeHealth, that.resumeHealth) &&
                 Objects.equals(suggestions, that.suggestions) &&
                 Objects.equals(bestResume, that.bestResume) &&
-                Objects.equals(resumeImprovement, that.resumeImprovement);
+                Objects.equals(resumeImprovement, that.resumeImprovement) &&
+                Objects.equals(skillEvidence, that.skillEvidence);
     }
 
     @Override
@@ -270,6 +311,6 @@ public class AnalysisResponseDto {
         return Objects.hash(filename, company, role, targetCompany, targetRole, resumeSummary,
                 jobSkills, matchedSkills, missingSkills, atsScore, scoreBreakdown,
                 recommendedRoles, topMatches, analysisTime, resumeHealth, suggestions,
-                bestResume, resumeImprovement);
+                bestResume, resumeImprovement, skillEvidence);
     }
 }

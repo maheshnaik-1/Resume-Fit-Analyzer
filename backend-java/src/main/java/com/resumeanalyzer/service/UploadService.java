@@ -61,6 +61,17 @@ public class UploadService {
             String company,
             String role
     ) {
+        return processUpload(file, jobDescription, email, company, role, false);
+    }
+
+    public AnalysisResponseDto processUpload(
+            MultipartFile file,
+            String jobDescription,
+            String email,
+            String company,
+            String role,
+            boolean includeEvidence
+    ) {
         // 1. Validate Form Fields (Exact Python V1.0 order: company -> role -> email)
         if (company == null || company.trim().isEmpty()) {
             throw new InvalidFileException("Company selection is required.");
@@ -113,12 +124,18 @@ public class UploadService {
                 cleanRole,
                 analysisTime,
                 bestResume,
-                resumeImprovement
+                resumeImprovement,
+                includeEvidence
         );
+
+        // Keep skill_evidence strictly transient: never persist evidence summaries in resume_history.result_json.
+        AnalysisResponseDto persistedResponse = response.getSkillEvidence() != null
+                ? response.withoutSkillEvidence()
+                : response;
 
         String resultJson;
         try {
-            resultJson = objectMapper.writeValueAsString(response);
+            resultJson = objectMapper.writeValueAsString(persistedResponse);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Failed to serialize analysis result.", e);
         }

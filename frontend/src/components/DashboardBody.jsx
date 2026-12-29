@@ -1,3 +1,4 @@
+import { useId } from "react";
 import CompanySelector from "./CompanySelector";
 import RoleSelector from "./RoleSelector";
 import RequiredSkills from "./RequiredSkills";
@@ -31,6 +32,9 @@ function DashboardBody({
 
     setJobDescription,
 
+    includeEvidence = false,
+    setIncludeEvidence,
+
     file,
     setFile,
     fileInputRef,
@@ -41,11 +45,14 @@ function DashboardBody({
     jobDescriptions,
     companyRoles
 }) {
+    const evidenceCheckboxId = useId();
+    const evidenceHintId = useId();
     const hasSetupInput = Boolean(
         company ||
         role ||
         file ||
         result ||
+        includeEvidence ||
         (Array.isArray(requiredSkills) && requiredSkills.length > 0)
     );
     const previewCompany =
@@ -137,6 +144,26 @@ function DashboardBody({
 
         </div>
 
+        <div className="setup-evidence-option">
+            <label
+                className="setup-evidence-label"
+                htmlFor={evidenceCheckboxId}
+            >
+                <input
+                    id={evidenceCheckboxId}
+                    type="checkbox"
+                    checked={Boolean(includeEvidence)}
+                    onChange={(e) => setIncludeEvidence?.(e.target.checked)}
+                    disabled={loading}
+                    aria-describedby={evidenceHintId}
+                />
+                <span>Show skill evidence</span>
+            </label>
+            <span id={evidenceHintId} className="setup-evidence-hint">
+                Displays how detected skills were supported by resume sections. Not saved to history.
+            </span>
+        </div>
+
     </div>
 
     <div className="results-area">
@@ -206,6 +233,26 @@ function DashboardBody({
 
             )}
 
+        </div>
+
+        <div className="setup-evidence-option">
+            <label
+                className="setup-evidence-label"
+                htmlFor={evidenceCheckboxId}
+            >
+                <input
+                    id={evidenceCheckboxId}
+                    type="checkbox"
+                    checked={Boolean(includeEvidence)}
+                    onChange={(e) => setIncludeEvidence?.(e.target.checked)}
+                    disabled={loading}
+                    aria-describedby={evidenceHintId}
+                />
+                <span>Show skill evidence</span>
+            </label>
+            <span id={evidenceHintId} className="setup-evidence-hint">
+                Displays how detected skills were supported by resume sections. Not saved to history.
+            </span>
         </div>
 
     </div>

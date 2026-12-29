@@ -1,5 +1,6 @@
 import ResultCard from "./ResultCard";
 import AnimatedNumber from "./AnimatedNumber";
+import SkillEvidencePanel from "./SkillEvidencePanel";
 import { generatePDF } from "../utils/pdfGenerator";
 
 function ResultsSection({
@@ -488,6 +489,8 @@ function ResultsSection({
                     />
                 </div>
             </div>
+
+            <SkillEvidencePanel evidence={result.skill_evidence} />
 </div>
 
 <div className="download-report">

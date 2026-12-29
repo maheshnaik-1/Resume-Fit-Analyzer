@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Collections;
 import java.util.List;
 
+import com.resumeanalyzer.service.evidence.SkillEvidenceLedger;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class AnalysisAssemblyServiceTest {
@@ -512,5 +513,101 @@ public class AnalysisAssemblyServiceTest {
         assertEquals(50.0, base.getAtsScore(), 0.001);
         assertEquals(50.0, extra.getAtsScore(), 0.001);
         assertEquals(base.getMatchedSkills(), extra.getMatchedSkills());
+    }
+
+    @Test
+    @DisplayName("14. includeEvidence=false skips extractEvidence(), omits skill_evidence key, and preserves parity with includeEvidence=true")
+    void testOptionalEvidenceOptInAndParity() throws Exception {
+        ResumeSectionParserService sectionParserService = new ResumeSectionParserService();
+        int[] extractEvidenceCalls = {0};
+        String[] lastExtractInput = {null};
+        SkillEngineService countingSkillEngine = new SkillEngineService(sectionParserService) {
+            @Override
+            public SkillEvidenceLedger extractEvidence(String text) {
+                extractEvidenceCalls[0]++;
+                lastExtractInput[0] = text;
+                return super.extractEvidence(text);
+            }
+        };
+        AtsScoringService atsScoringService = new AtsScoringService();
+        RoleMatchingService roleMatchingService = new RoleMatchingService(countingSkillEngine, atsScoringService);
+
+        AnalysisAssemblyService service = new AnalysisAssemblyService(
+                sectionParserService,
+                countingSkillEngine,
+                atsScoringService,
+                roleMatchingService,
+                new SuggestionService(),
+                new ResumeHealthService(),
+                new ResumeImprovementService()
+        );
+
+        String resume = "SUMMARY\n"
+                + "Interested in learning Python.\n\n"
+                + "SKILLS\n"
+                + "Java, Git\n\n"
+                + "PROJECTS\n"
+                + "Built REST APIs using Spring Boot and MySQL.\n\n"
+                + "EXPERIENCE\n"
+                + "Our company migrated infrastructure to AWS.\n\n"
+                + "EDUCATION\n"
+                + "B.Tech in Computer Science\n"
+                + "Relevant Coursework: Data Structures";
+
+        AnalysisResponseDto withoutEvidence = service.assembleAnalysis(
+                "resume.pdf", resume, "", "Acme", "Java Developer", 0.1, null, null, false
+        );
+        assertEquals(0, extractEvidenceCalls[0], "extractEvidence must not run when includeEvidence=false");
+        assertNull(withoutEvidence.getSkillEvidence());
+
+        JsonNode defaultJson = objectMapper.readTree(objectMapper.writeValueAsString(withoutEvidence));
+        assertFalse(defaultJson.has("skill_evidence"), "skill_evidence must be omitted when not requested");
+
+        AnalysisResponseDto withEvidence = service.assembleAnalysis(
+                "resume.pdf", resume, "", "Acme", "Java Developer", 0.1, null, null, true
+        );
+        assertEquals(1, extractEvidenceCalls[0], "extractEvidence must run once when includeEvidence=true");
+        assertEquals(resume, lastExtractInput[0]);
+        assertNotNull(withEvidence.getSkillEvidence());
+        assertFalse(withEvidence.getSkillEvidence().isEmpty());
+
+        // Exact parity on every standard analysis field
+        assertEquals(withoutEvidence, withEvidence.withoutSkillEvidence());
+        assertEquals(withoutEvidence.getAtsScore(), withEvidence.getAtsScore(), 0.001);
+        assertEquals(withoutEvidence.getTopMatches(), withEvidence.getTopMatches());
+        assertEquals(withoutEvidence.getRecommendedRoles(), withEvidence.getRecommendedRoles());
+        assertEquals(withoutEvidence.getMatchedSkills(), withEvidence.getMatchedSkills());
+        assertEquals(withoutEvidence.getMissingSkills(), withEvidence.getMissingSkills());
+
+        // Non-qualifying AWS (ORG_OWNERSHIP) and Python (INCIDENTAL_MENTION) are explained without counting
+        assertTrue(withEvidence.getSkillEvidence().stream()
+                .anyMatch(e -> "AWS".equals(e.canonicalSkill())
+                        && "EXCLUDED_OWNERSHIP".equals(e.evidenceTier())
+                        && "ORG_OWNERSHIP".equals(e.reasonCode())
+                        && !e.countsTowardMatch()));
+        assertTrue(withEvidence.getSkillEvidence().stream()
+                .anyMatch(e -> "Python".equals(e.canonicalSkill())
+                        && "ASPIRATIONAL".equals(e.evidenceTier())
+                        && !e.countsTowardMatch()));
+    }
+
+    @Test
+    @DisplayName("15. Legacy result_json lacking skill_evidence deserializes cleanly")
+    void testLegacyJsonWithoutSkillEvidenceDeserializes() throws Exception {
+        AnalysisResponseDto baseline = assemblyService.assembleAnalysis(
+                "legacy.pdf",
+                "SKILLS\nJava, SQL\nEDUCATION\nB.Tech",
+                "Java, SQL",
+                "Acme",
+                "Java Developer",
+                0.1
+        );
+        String legacyJson = objectMapper.writeValueAsString(baseline);
+        assertFalse(legacyJson.contains("skill_evidence"));
+
+        AnalysisResponseDto restored = objectMapper.readValue(legacyJson, AnalysisResponseDto.class);
+        assertNull(restored.getSkillEvidence());
+        assertEquals(baseline.getAtsScore(), restored.getAtsScore(), 0.001);
+        assertEquals(baseline.getMatchedSkills(), restored.getMatchedSkills());
     }
 }

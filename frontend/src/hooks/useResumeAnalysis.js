@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { apiFetch } from "../utils/api";
+import { buildUploadFormData } from "../utils/uploadRequest";
 import { useToast } from "../context/ToastContext";
 
 function useResumeAnalysis({
@@ -9,6 +10,7 @@ function useResumeAnalysis({
     company,
     role,
     jobDescription,
+    includeEvidence = false,
     fileInputRef,
     fetchHistory,
     fetchDashboardStats,
@@ -37,11 +39,13 @@ function useResumeAnalysis({
             return;
         }
 
-        const formData = new FormData();
-        formData.append("file", file);
-        formData.append("job_description", jobDescription);
-        formData.append("company", company);
-        formData.append("role", role);
+        const formData = buildUploadFormData({
+            file,
+            jobDescription,
+            company,
+            role,
+            includeEvidence,
+        });
 
         try {
             setLoading(true);
