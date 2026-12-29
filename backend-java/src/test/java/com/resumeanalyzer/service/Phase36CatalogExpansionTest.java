@@ -252,24 +252,23 @@ class Phase36CatalogExpansionTest {
         // Ordinary prose with "next" remains excluded
         assertTrue(skillEngineService.detectResumeSkills("Next role involving Python and AWS.").isEmpty());
 
-        // Job description stays strictly canonical-only (established design: aliases are intentionally NOT normalized in JD)
-        for (String aliasOnly : List.of(
-                "Postgres", "Postgre SQL",
-                "Type Script",
-                "NextJS", "Next JS",
-                "VueJS", "Vue JS", "Vue",
-                "ExpressJS", "Express JS",
-                "Google Cloud Platform", "Google Cloud",
-                "scikit learn", "sklearn"
-        )) {
-            String jd = "Required: " + aliasOnly;
-            assertTrue(skillEngineService.detectJobSkills(jd).isEmpty(),
-                    "JD skill detection is intentionally canonical-only and must not normalize alias '" + aliasOnly + "': "
-                            + skillEngineService.detectJobSkills(jd));
-        }
-
-        // "PostgreSQL database" contains the canonical token "PostgreSQL", so it matches PostgreSQL (never generic SQL)
+        // Phase 3.7: JD normalizes BOTH_JD_AND_RESUME aliases to canonical names; RESUME_ONLY 'Vue' remains excluded
+        assertEquals(List.of("PostgreSQL"), skillEngineService.detectJobSkills("Required: Postgres"));
+        assertEquals(List.of("PostgreSQL"), skillEngineService.detectJobSkills("Required: Postgre SQL"));
         assertEquals(List.of("PostgreSQL"), skillEngineService.detectJobSkills("Required: PostgreSQL database"));
+        assertEquals(List.of("TypeScript"), skillEngineService.detectJobSkills("Required: Type Script"));
+        assertEquals(List.of("Next.js"), skillEngineService.detectJobSkills("Required: NextJS"));
+        assertEquals(List.of("Next.js"), skillEngineService.detectJobSkills("Required: Next JS"));
+        assertEquals(List.of("Vue.js"), skillEngineService.detectJobSkills("Required: VueJS"));
+        assertEquals(List.of("Vue.js"), skillEngineService.detectJobSkills("Required: Vue JS"));
+        assertTrue(skillEngineService.detectJobSkills("Required: Vue").isEmpty(),
+                "RESUME_ONLY alias 'Vue' must remain excluded from JD matching");
+        assertEquals(List.of("Express.js"), skillEngineService.detectJobSkills("Required: ExpressJS"));
+        assertEquals(List.of("Express.js"), skillEngineService.detectJobSkills("Required: Express JS"));
+        assertEquals(List.of("GCP"), skillEngineService.detectJobSkills("Required: Google Cloud Platform"));
+        assertEquals(List.of("GCP"), skillEngineService.detectJobSkills("Required: Google Cloud"));
+        assertEquals(List.of("Scikit-learn"), skillEngineService.detectJobSkills("Required: scikit learn"));
+        assertEquals(List.of("Scikit-learn"), skillEngineService.detectJobSkills("Required: sklearn"));
 
         // Case-insensitive canonical JD matching works for all 7 new skills
         String jdCanonical = "Required: postgresql, typescript, next.js, vue.js, express.js, gcp, scikit-learn.";

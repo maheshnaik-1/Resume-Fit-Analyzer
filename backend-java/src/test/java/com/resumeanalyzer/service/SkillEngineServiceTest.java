@@ -150,7 +150,7 @@ public class SkillEngineServiceTest {
     }
 
     @Test
-    @DisplayName("10. Job description skills detection preserves catalog order (canonical names only)")
+    @DisplayName("10. Job description skills detection preserves catalog order with BOTH_JD_AND_RESUME aliases")
     void testJobDescriptionSkillsCatalogOrder() {
         String jobDescription = "Looking for a developer with Python, Docker, Java, and AWS experience.";
         List<String> jobSkills = skillEngineService.detectJobSkills(jobDescription);

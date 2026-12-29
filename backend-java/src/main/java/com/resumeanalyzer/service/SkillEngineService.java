@@ -1,5 +1,6 @@
 package com.resumeanalyzer.service;
 
+import com.resumeanalyzer.catalog.AliasScope;
 import com.resumeanalyzer.catalog.SkillAliasRule;
 import com.resumeanalyzer.catalog.SkillCatalog;
 import com.resumeanalyzer.dto.SkillAnalysisResultDto;
@@ -27,8 +28,11 @@ public class SkillEngineService {
     // Precompiled regex patterns for resume skill detection (alias-aware)
     private static final Map<String, List<Pattern>> RESUME_PATTERNS = new LinkedHashMap<>();
 
-    // Precompiled regex patterns for job description skill detection (canonical-only)
-    private static final Map<String, Pattern> JOB_PATTERNS = new LinkedHashMap<>();
+    // Precompiled regex patterns for job description skill detection (AliasScope.BOTH_JD_AND_RESUME)
+    private static final Map<String, List<Pattern>> JOB_PATTERNS = new LinkedHashMap<>();
+
+    // Parallel rule metadata for JOB_PATTERNS entries requiring guard checks
+    private static final Map<String, List<SkillAliasRule>> JOB_PATTERN_RULES = new LinkedHashMap<>();
 
     private static final Pattern INTEREST_HOBBY_LINE_PATTERN = Pattern.compile(
             "^(?:[-*•·▪●■□○∙–—▶►▸◆◇✓✔?\\uFFFD\\s]*)(?:(?:other|personal|areas?\\s+of)?\\s*interests?(?:\\s*(?:&|and|/)\\s*hobb(?:y|ies))?|hobb(?:y|ies)|leisure|activities)\\s*[:\\-–—]",
@@ -172,7 +176,7 @@ public class SkillEngineService {
             + "(?<!(?i)(?:category|phase|level|tier|step|series|group|section|schedule|part|option|form|item|model|appendix|exhibit|figure|table)\\s)"
             + "(?<!(?i)objective[-\\s])"
             + "(?<!(?i)grade:\\s)(?<!(?i)grade\\s)(?<!(?i)class:\\s)(?<!(?i)class\\s)(?<!(?i)type-)(?<!(?i)usb-)(?<!(?i)vitamin\\s)"
-            + "(?:C(?![\\w+#]|/[oO]|[)\\]]|[-–—](?:type|usb))|c(?=\\s*(?:programming|language)|/(?:c\\+\\+|cpp)))"
+            + "(?:C(?![\\w+#]|/[oO]|[)\\]]|[-–—](?:type|usb)|(?i:\\s+plus\\s+plus\\b))|c(?=\\s*(?:programming|language)|/(?:c\\+\\+|cpp)))"
     );
 
     private static final Pattern JAVA_PATTERN = Pattern.compile(
@@ -312,80 +316,90 @@ public class SkillEngineService {
             "(?i)(?:cse|b\\.?tech|m\\.?tech|branch|specialization|nintendo)$"
     );
 
+    private static Pattern compileAliasPattern(String alias) {
+        if ("C".equals(alias)) {
+            return C_PATTERN;
+        } else if ("Java".equals(alias)) {
+            return JAVA_PATTERN;
+        } else if ("JS".equals(alias)) {
+            return JS_PATTERN;
+        } else if ("SQL".equals(alias)) {
+            return SQL_PATTERN;
+        } else if ("Vue".equals(alias)) {
+            return VUE_PATTERN;
+        } else if ("Spring".equalsIgnoreCase(alias)) {
+            return SPRING_PATTERN;
+        } else if ("GitHub".equalsIgnoreCase(alias)) {
+            return NON_QUALIFYING_ALIAS_PATTERN;
+        } else if ("Software Testing".equalsIgnoreCase(alias)) {
+            return NON_QUALIFYING_ALIAS_PATTERN;
+        } else if ("Bug Fixing".equalsIgnoreCase(alias)) {
+            return NON_QUALIFYING_ALIAS_PATTERN;
+        } else if ("8051".equals(alias)) {
+            return MCU_8051_PATTERN;
+        } else if ("iOS".equals(alias)) {
+            return IOS_PATTERN;
+        } else if ("PIC".equalsIgnoreCase(alias)) {
+            return PIC_PATTERN;
+        } else if ("Lambda".equalsIgnoreCase(alias)) {
+            return AWS_LAMBDA_PATTERN;
+        } else if ("S3".equalsIgnoreCase(alias)) {
+            return AWS_S3_PATTERN;
+        } else if ("Visualization".equalsIgnoreCase(alias)) {
+            return VISUALIZATION_PATTERN;
+        } else if ("Excel".equals(alias)) {
+            return EXCEL_PATTERN;
+        } else if ("Spark".equals(alias)) {
+            return SPARK_PATTERN;
+        } else if ("Docker".equals(alias)) {
+            return DOCKER_ALIAS_PATTERN;
+        } else if ("Data Pipeline".equalsIgnoreCase(alias)) {
+            return DATA_PIPELINE_PLURAL_PATTERN;
+        } else if ("RESTful API".equalsIgnoreCase(alias)) {
+            return RESTFUL_SERVICE_PATTERN;
+        } else if ("Communication".equalsIgnoreCase(alias)) {
+            return COMMUNICATION_PATTERN;
+        } else if ("Swift".equalsIgnoreCase(alias)) {
+            return SWIFT_PATTERN;
+        } else if ("ML".equals(alias)) {
+            return ML_PATTERN;
+        } else if ("DL".equals(alias)) {
+            return DL_PATTERN;
+        } else if ("DS".equals(alias) || "DS & Algo".equalsIgnoreCase(alias) || "DS/Algo".equalsIgnoreCase(alias)) {
+            return DS_PATTERN;
+        } else {
+            return Pattern.compile("(?<!\\w)" + Pattern.quote(alias) + "(?!\\w)", Pattern.CASE_INSENSITIVE);
+        }
+    }
+
     static {
         for (String skill : SkillCatalog.CANONICAL_SKILLS) {
-            // Build Resume Patterns (using aliases)
+            // Build Resume Patterns (all configured aliases)
             List<String> aliases = SkillCatalog.getAliasesForSkill(skill);
             List<Pattern> aliasPatterns = new ArrayList<>();
             for (String alias : aliases) {
-                if ("C".equals(alias)) {
-                    aliasPatterns.add(C_PATTERN);
-                } else if ("Java".equals(alias)) {
-                    aliasPatterns.add(JAVA_PATTERN);
-                } else if ("JS".equals(alias)) {
-                    aliasPatterns.add(JS_PATTERN);
-                } else if ("SQL".equals(alias)) {
-                    aliasPatterns.add(SQL_PATTERN);
-                } else if ("Vue".equals(alias)) {
-                    aliasPatterns.add(VUE_PATTERN);
-                } else if ("Spring".equalsIgnoreCase(alias)) {
-                    aliasPatterns.add(SPRING_PATTERN);
-                } else if ("GitHub".equalsIgnoreCase(alias)) {
-                    aliasPatterns.add(NON_QUALIFYING_ALIAS_PATTERN);
-                } else if ("Software Testing".equalsIgnoreCase(alias)) {
-                    aliasPatterns.add(NON_QUALIFYING_ALIAS_PATTERN);
-                } else if ("Bug Fixing".equalsIgnoreCase(alias)) {
-                    aliasPatterns.add(NON_QUALIFYING_ALIAS_PATTERN);
-                } else if ("8051".equals(alias)) {
-                    aliasPatterns.add(MCU_8051_PATTERN);
-                } else if ("iOS".equals(alias)) {
-                    aliasPatterns.add(IOS_PATTERN);
-                } else if ("PIC".equalsIgnoreCase(alias)) {
-                    aliasPatterns.add(PIC_PATTERN);
-                } else if ("Lambda".equalsIgnoreCase(alias)) {
-                    aliasPatterns.add(AWS_LAMBDA_PATTERN);
-                } else if ("S3".equalsIgnoreCase(alias)) {
-                    aliasPatterns.add(AWS_S3_PATTERN);
-                } else if ("Visualization".equalsIgnoreCase(alias)) {
-                    aliasPatterns.add(VISUALIZATION_PATTERN);
-                } else if ("Excel".equals(alias)) {
-                    aliasPatterns.add(EXCEL_PATTERN);
-                } else if ("Spark".equals(alias)) {
-                    aliasPatterns.add(SPARK_PATTERN);
-                } else if ("Docker".equals(alias)) {
-                    aliasPatterns.add(DOCKER_ALIAS_PATTERN);
-                } else if ("Data Pipeline".equalsIgnoreCase(alias)) {
-                    aliasPatterns.add(DATA_PIPELINE_PLURAL_PATTERN);
-                } else if ("RESTful API".equalsIgnoreCase(alias)) {
-                    aliasPatterns.add(RESTFUL_SERVICE_PATTERN);
-                } else if ("Communication".equalsIgnoreCase(alias)) {
-                    aliasPatterns.add(COMMUNICATION_PATTERN);
-                } else if ("Swift".equalsIgnoreCase(alias)) {
-                    aliasPatterns.add(SWIFT_PATTERN);
-                } else if ("ML".equals(alias)) {
-                    aliasPatterns.add(ML_PATTERN);
-                } else if ("DL".equals(alias)) {
-                    aliasPatterns.add(DL_PATTERN);
-                } else if ("DS".equals(alias) || "DS & Algo".equalsIgnoreCase(alias) || "DS/Algo".equalsIgnoreCase(alias)) {
-                    aliasPatterns.add(DS_PATTERN);
-                } else {
-                    aliasPatterns.add(Pattern.compile("(?<!\\w)" + Pattern.quote(alias) + "(?!\\w)", Pattern.CASE_INSENSITIVE));
-                }
+                aliasPatterns.add(compileAliasPattern(alias));
             }
             RESUME_PATTERNS.put(skill, Collections.unmodifiableList(aliasPatterns));
 
-            // Build Job Description Pattern (canonical name only)
-            if ("C".equals(skill)) {
-                JOB_PATTERNS.put(skill, C_PATTERN);
-            } else if ("Java".equals(skill)) {
-                JOB_PATTERNS.put(skill, JAVA_PATTERN);
-            } else if ("Communication".equalsIgnoreCase(skill)) {
-                JOB_PATTERNS.put(skill, COMMUNICATION_PATTERN);
-            } else if ("Swift".equalsIgnoreCase(skill)) {
-                JOB_PATTERNS.put(skill, SWIFT_PATTERN);
+            // Build Job Description Patterns from SkillCatalog rules scoped BOTH_JD_AND_RESUME
+            // (unmapped canonical skills fall back to their canonical name pattern)
+            List<SkillAliasRule> rules = SkillCatalog.getAliasRulesForSkill(skill);
+            List<Pattern> jobPatterns = new ArrayList<>();
+            List<SkillAliasRule> jobRules = new ArrayList<>();
+            if (rules.isEmpty()) {
+                jobPatterns.add(compileAliasPattern(skill));
+                jobRules.add(null);
             } else {
-                JOB_PATTERNS.put(skill, Pattern.compile("(?<!\\w)" + Pattern.quote(skill) + "(?!\\w)", Pattern.CASE_INSENSITIVE));
+                for (SkillAliasRule rule : rules) {
+                    if (rule.scope() == AliasScope.BOTH_JD_AND_RESUME) {
+                        jobPatterns.add(compileAliasPattern(rule.alias()));
+                        jobRules.add(rule);
+                    }
+                }
             }
+            JOB_PATTERNS.put(skill, Collections.unmodifiableList(jobPatterns));
+            JOB_PATTERN_RULES.put(skill, Collections.unmodifiableList(jobRules));
         }
     }
 
@@ -1397,20 +1411,24 @@ public class SkillEngineService {
         List<String> jobSkills = new ArrayList<>();
 
         for (String skill : SkillCatalog.CANONICAL_SKILLS) {
-            Pattern pattern = JOB_PATTERNS.get(skill);
-            if (pattern == null) {
+            List<Pattern> patterns = JOB_PATTERNS.get(skill);
+            if (patterns == null || patterns.isEmpty()) {
                 continue;
             }
-            if ("SQL".equals(skill)) {
-                Matcher matcher = pattern.matcher(jobDescription);
-                while (matcher.find()) {
-                    if (!isExcludedSqlMatch(jobDescription, matcher.start())) {
-                        jobSkills.add(skill);
-                        break;
-                    }
+            List<SkillAliasRule> rules = JOB_PATTERN_RULES.get(skill);
+            for (int i = 0; i < patterns.size(); i++) {
+                Pattern pattern = patterns.get(i);
+                SkillAliasRule rule = (rules != null && i < rules.size()) ? rules.get(i) : null;
+                boolean matched;
+                if (rule != null && (isSqlRule(rule) || isDsRule(rule))) {
+                    matched = findQualifyingAliasMatcher(pattern, rule, jobDescription) != null;
+                } else {
+                    matched = pattern.matcher(jobDescription).find();
                 }
-            } else if (pattern.matcher(jobDescription).find()) {
-                jobSkills.add(skill);
+                if (matched) {
+                    jobSkills.add(skill);
+                    break;
+                }
             }
         }
 
