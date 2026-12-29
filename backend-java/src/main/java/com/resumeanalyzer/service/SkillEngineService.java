@@ -1,7 +1,11 @@
 package com.resumeanalyzer.service;
 
+import com.resumeanalyzer.catalog.SkillAliasRule;
 import com.resumeanalyzer.catalog.SkillCatalog;
 import com.resumeanalyzer.dto.SkillAnalysisResultDto;
+import com.resumeanalyzer.service.evidence.EvidenceTier;
+import com.resumeanalyzer.service.evidence.SkillEvidenceLedger;
+import com.resumeanalyzer.service.evidence.SkillEvidenceRecord;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -31,9 +35,15 @@ public class SkillEngineService {
             Pattern.CASE_INSENSITIVE
     );
 
+    // Dot-preserving clause character: keeps internal dots (Node.js, React.js, v2.0, U.S.)
+    // while terminating cleanly at sentence-ending ". ", EOL/EOF ".", ";", and newlines.
+    // Strictly disjoint alternatives keep matching linear (no catastrophic backtracking).
+    private static final String CLAUSE_CHAR =
+            "(?:[^.;\\n\\r]|\\.(?=[^\\s.;\\n\\r]))";
+
     private static final String INCIDENTAL_CLAUSE_STOP =
             "(?!,\\s*(?:(?:and|but|while|however|whereas|yet|although|though)\\s+)?(?:i\\s+)?(?:have\\s+)?(?:built|building|developed|developing|implemented|implementing|created|creating|maintained|maintaining|managed|managing|optimized|designed|engineered|deployed|configured|integrated|used|using|worked\\s+on|worked\\s+with|working\\s+(?:on|with)|proficient|experienced|skilled|specialized|expertise|strong|expert|hands[- ]on)\\b"
-            + "|\\s+(?:and|but|while|however|whereas|yet|although|though)\\s+(?:i\\s+)?(?:have\\s+)?(?:built|building|developed|developing|implemented|implementing|created|creating|maintained|maintaining|managed|managing|optimized|designed|engineered|deployed|configured|integrated|used|using|worked\\s+on|worked\\s+with|working\\s+(?:on|with)|proficient|experienced|skilled|specialized|expertise|strong|expert|hands[- ]on)\\b)[^.;\\n\\r]";
+            + "|\\s+(?:and|but|while|however|whereas|yet|although|though)\\s+(?:i\\s+)?(?:have\\s+)?(?:built|building|developed|developing|implemented|implementing|created|creating|maintained|maintaining|managed|managing|optimized|designed|engineered|deployed|configured|integrated|used|using|worked\\s+on|worked\\s+with|working\\s+(?:on|with)|proficient|experienced|skilled|specialized|expertise|strong|expert|hands[- ]on)\\b)" + CLAUSE_CHAR;
 
     private static final Pattern INCIDENTAL_MENTION_PATTERN = Pattern.compile(
             "\\b(?:interested\\s+in\\s+(?:learning|exploring|working\\s+with)|interest(?:ed)?\\s+in\\s+learning"
@@ -52,6 +62,33 @@ public class SkillEngineService {
             Pattern.CASE_INSENSITIVE
     );
 
+    // Phase 3.4c-3 contrast-boundary trigger: stops an excluded ownership clause before a personal
+    // action clause (e.g. ", but I personally configured ...", ", while I built ...", ", my role ...").
+    private static final Pattern OWNERSHIP_CONTRAST_BOUNDARY = Pattern.compile(
+            ",\\s*(?:(?:and|but|while|however|whereas|yet|although|though)\\s+)?(?:(?:(?:i|we)\\s+)?(?:personally\\s+)?(?:have\\s+)?(?:built|building|developed|developing|implemented|implementing|created|creating|maintained|maintaining|managed|managing|optimized|designed|engineered|deployed|configured|integrated|used|using|worked\\s+on|worked\\s+with|working\\s+(?:on|with)|migrated|contributed|authored|wrote)\\b|my\\s+(?:responsibility|role|work|part|focus)\\b)"
+            + "|\\s+(?:and|but|while|however|whereas|yet|although|though)\\s+i\\s+(?:personally\\s+)?(?:have\\s+)?(?:built|developed|implemented|created|maintained|managed|optimized|designed|engineered|deployed|configured|integrated|used|worked\\s+on|worked\\s+with|migrated|contributed|authored|wrote)\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    // Rule 1: Organization/company-owned technology trigger (EXCLUDED_OWNERSHIP / ORG_OWNERSHIP).
+    // Matches only the short fixed trigger; clause end is found iteratively to avoid regex recursion/ReDoS.
+    private static final Pattern ORG_OWNERSHIP_START_PATTERN = Pattern.compile(
+            "\\b(?:our|the|my)\\s+(?:company|organization|organisation|employer|department|firm|enterprise)(?:'s)?\\s+"
+            + "(?:migrated|moved|transitioned|switched|adopted|uses?|used|runs?|running|built|developed|implemented|deployed|managed|maintains?|maintained|owns?|owned)\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    // Rule 2: Third-party / team-owned technology trigger (EXCLUDED_OWNERSHIP / TEAM_OWNERSHIP).
+    // Intentionally excludes infinitive "to build/develop/implement" so collaborative contributions stay intact.
+    private static final Pattern TEAM_OWNERSHIP_START_PATTERN = Pattern.compile(
+            "\\b(?:(?:(?:collaborated|worked\\s+closely|partnered|coordinated|interfaced)\\s+with|worked\\s+alongside)\\s+"
+            + "(?:a\\s+|the\\s+|cross[- ]functional\\s+)?(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad)\\s+"
+            + "(?:managing|managed|using|used|running|building|maintaining|owning|handling|responsible\\s+for)"
+            + "|(?:where\\s+)?(?:the|our|other)\\s+(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad)\\s+"
+            + "(?:uses?|used|managed|maintains?|maintained|handled|owned|deployed|built|developed))\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+
     private static final Pattern NON_TECH_METADATA_PATTERN = Pattern.compile(
             "\\b(?:team|corp|corporation|inc\\.?|ltd\\.?|llc|pvt\\.?|limited|workshop|seminar|webinar|conference|hackathon|competition|bootcamp|company|client|department|dept\\.?|ongoing|personal\\s+project|academic\\s+project|mini\\s+project|major\\s+project|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|group|track|batch|cohort|phase|level|semester|term|spring\\s+20\\d{2})\\b",
             Pattern.CASE_INSENSITIVE
@@ -66,7 +103,12 @@ public class SkillEngineService {
     );
 
     private static final Pattern PROJECT_EXCLUDED_LABEL_PATTERN = Pattern.compile(
-            "\\b(?:duration|role|position|team|company|organization|employer|location|client|dates?|timeline|period|links?|url|github|repo|repository|demo|website|summary|overview|objective|description|note|status|size|award|achievement|workshop|seminar|webinar|course|certification|certificate|credential|license|address|contact|phone|tel|mobile|email|mail|grade|class|score|cgpa|gpa|percentage|marks|category|phase|level|section|department|dept)\\b",
+            "\\b(?:duration|role|position|team|company|organization|employer|location|client|dates?|timeline|period|links?|url|github|repo|repository|demo|website|summary|overview|objective|description|note|status|size|award|achievement|workshop|seminar|webinar|course|certification|certificate|credential|license|address|contact|phone|tel|mobile|email|mail|grade|class|score|cgpa|gpa|percentage|marks|category|phase|level|section|department|dept|keywords?)\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern KEYWORD_LABEL_PATTERN = Pattern.compile(
+            "\\bkeywords?\\b",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -76,8 +118,8 @@ public class SkillEngineService {
     );
 
     private static final Pattern USAGE_ACTION_CLAUSE_PATTERN = Pattern.compile(
-            "(?i)\\b(?:using|utilizing|leveraging|via|worked\\s+on|working\\s+on|worked\\s+with|working\\s+with)\\s+([^.;\\n\\r]+)"
-            + "|(?i)\\b(?:built|developed|implemented|created|programmed|written|simulated|automated|designed|engineered|deployed|modeled|trained|constructed|configured|integrated|maintained|managed|optimized|analyzed|tested|supported|led|architected|administered|refactored|monitored|executed|troubleshot|resolved|delivered|spearheaded|migrated|containerized|orchestrated|scaled|shipped|contributed\\s+to)\\s+([^.;\\n\\r]+)"
+            "(?i)\\b(?:using|utilizing|leveraging|via|worked\\s+on|working\\s+on|worked\\s+with|working\\s+with)\\s+(" + CLAUSE_CHAR + "+)"
+            + "|(?i)\\b(?:built|developed|implemented|created|programmed|written|simulated|automated|designed|engineered|deployed|modeled|trained|constructed|configured|integrated|maintained|managed|optimized|analyzed|tested|supported|led|architected|administered|refactored|monitored|executed|troubleshot|resolved|delivered|spearheaded|migrated|containerized|orchestrated|scaled|shipped|contributed\\s+to)\\s+(" + CLAUSE_CHAR + "+)"
             + "|(?i:\\b(?:in|with)\\s+)([A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z][A-Za-z0-9#+.]*)?(?:\\s*(?:,|&|(?i:and)|/)\\s*[A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z][A-Za-z0-9#+.]*)?)*)(?!(?i)\\s+(?:19\\d{2}|20\\d{2}|semester|term|break|quarter|session|fall|winter|summer|code|transfer|network|bic|message|banking|engineering)\\b)"
     );
 
@@ -87,8 +129,8 @@ public class SkillEngineService {
     );
 
     private static final Pattern SUMMARY_USAGE_CLAUSE_PATTERN = Pattern.compile(
-            "(?i)\\b(?:proficient|experienced|skilled|specialized|expertise|background|experience|strong|expert|hands[- ]on)\\s+(?:in|with|as|on)\\s+([^.;\\n\\r]+)"
-            + "|(?i)\\b(?:using|utilizing|leveraging|built|developed|implemented|created|maintained|managed|optimized|designed|engineered|deployed|configured|integrated|worked\\s+on|working\\s+with)\\s+([^.;\\n\\r]+)"
+            "(?i)\\b(?:proficient|experienced|skilled|specialized|expertise|background|experience|strong|expert|hands[- ]on)\\s+(?:in|with|as|on)\\s+(" + CLAUSE_CHAR + "+)"
+            + "|(?i)\\b(?:using|utilizing|leveraging|built|developed|implemented|created|maintained|managed|optimized|designed|engineered|deployed|configured|integrated|worked\\s+on|working\\s+with)\\s+(" + CLAUSE_CHAR + "+)"
             + "|(?i:\\bwith\\s+)([A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z][A-Za-z0-9#+.]*)?(?:\\s*(?:,|&|(?i:and)|/)\\s*[A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z][A-Za-z0-9#+.]*)?)*)"
     );
 
@@ -115,8 +157,19 @@ public class SkillEngineService {
     private static final Pattern C_PATTERN = Pattern.compile(
             "(?<!\\w)(?<!(?i)(?:flat|block|sector|room|plot|tower|building|gate|apartment|apt|suite|unit|ward|cabin)\\s)"
             + "(?<!(?i)(?:category|phase|level|tier|step|series|group|section|schedule|part|option|form|item|model|appendix|exhibit|figure|table)\\s)"
+            + "(?<!(?i)objective[-\\s])"
             + "(?<!(?i)grade:\\s)(?<!(?i)grade\\s)(?<!(?i)class:\\s)(?<!(?i)class\\s)(?<!(?i)type-)(?<!(?i)usb-)(?<!(?i)vitamin\\s)"
             + "(?:C(?![\\w+#]|/[oO]|[)\\]]|[-–—](?:type|usb))|c(?=\\s*(?:programming|language)|/(?:c\\+\\+|cpp)))"
+    );
+
+    private static final Pattern JAVA_PATTERN = Pattern.compile(
+            "(?<!\\w)Java(?!\\w)(?!(?i)[\\s/-]+script\\b)",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern JS_PATTERN = Pattern.compile(
+            "(?<!\\w)(?<!\\.)JS(?!\\w)",
+            Pattern.CASE_INSENSITIVE
     );
 
     private static final Pattern SPRING_PATTERN = Pattern.compile(
@@ -153,6 +206,10 @@ public class SkillEngineService {
             for (String alias : aliases) {
                 if ("C".equals(alias)) {
                     aliasPatterns.add(C_PATTERN);
+                } else if ("Java".equals(alias)) {
+                    aliasPatterns.add(JAVA_PATTERN);
+                } else if ("JS".equals(alias)) {
+                    aliasPatterns.add(JS_PATTERN);
                 } else if ("Spring".equalsIgnoreCase(alias)) {
                     aliasPatterns.add(SPRING_PATTERN);
                 } else if ("Communication".equalsIgnoreCase(alias)) {
@@ -174,6 +231,8 @@ public class SkillEngineService {
             // Build Job Description Pattern (canonical name only)
             if ("C".equals(skill)) {
                 JOB_PATTERNS.put(skill, C_PATTERN);
+            } else if ("Java".equals(skill)) {
+                JOB_PATTERNS.put(skill, JAVA_PATTERN);
             } else if ("Communication".equalsIgnoreCase(skill)) {
                 JOB_PATTERNS.put(skill, COMMUNICATION_PATTERN);
             } else if ("Swift".equalsIgnoreCase(skill)) {
@@ -227,6 +286,497 @@ public class SkillEngineService {
         return detected.stream().sorted().toList();
     }
 
+    /**
+     * Phase 3.4c-1 internal evidence ledger extraction.
+     * <p>
+     * Preserves provenance ({@code sourceSection}, original {@code sourceLine}, exact
+     * {@code matchedText}, {@link EvidenceTier}, {@code reasonCode}, and {@link SkillAliasRule})
+     * without altering {@link #detectResumeSkills(String)}, ATS scoring, or public DTOs.
+     * Non-qualifying {@link EvidenceTier#CERTIFICATION_MENTION} and {@link EvidenceTier#ASPIRATIONAL}
+     * records are captured strictly with {@code countsTowardMatch = false}.
+     */
+    public SkillEvidenceLedger extractEvidence(String text) {
+        if (text == null || text.isBlank()) {
+            return SkillEvidenceLedger.empty();
+        }
+
+        List<SkillEvidenceRecord> records = new ArrayList<>();
+        Map<String, String> sections = sectionParserService.segmentSections(text);
+        if (sectionParserService.hasRecognizedSections(sections)) {
+            collectStructuredEvidence(sections, records);
+        } else {
+            collectStructuredUnstructuredEvidence(text, "UNSTRUCTURED", records);
+        }
+        return new SkillEvidenceLedger(records);
+    }
+
+    private void collectStructuredEvidence(Map<String, String> sections, List<SkillEvidenceRecord> records) {
+        // 1. Explicit Skills Section
+        if (sections.containsKey(ResumeSectionParserService.SECTION_SKILLS)) {
+            String skillsText = sections.get(ResumeSectionParserService.SECTION_SKILLS);
+            if (skillsText != null) {
+                boolean inExcludedCategory = false;
+                for (String rawLine : skillsText.split("\\r?\\n")) {
+                    String line = rawLine.trim();
+                    if (line.isEmpty()) {
+                        inExcludedCategory = false;
+                        continue;
+                    }
+                    if (INTEREST_HOBBY_LINE_PATTERN.matcher(line).find()) {
+                        inExcludedCategory = true;
+                        continue;
+                    }
+                    if (line.matches("(?i)^[A-Za-z0-9/&\\s]{2,40}\\s*[:\\-–—].*")
+                            || line.matches("^[-*•·▪●■□○∙–—▶►▸◆◇✓✔?\\uFFFD\\d.)\\]]+.*")) {
+                        inExcludedCategory = false;
+                    }
+                    if (inExcludedCategory) {
+                        continue;
+                    }
+
+                    recordExcludedInlineSpans(line, ResumeSectionParserService.SECTION_SKILLS, records);
+                    String cleanLine = stripIncidentalAndCertMentions(line).trim();
+                    if (!cleanLine.isEmpty()) {
+                        appendMatchedRecords(
+                                cleanLine,
+                                ResumeSectionParserService.SECTION_SKILLS,
+                                line,
+                                EvidenceTier.DECLARED_SKILL,
+                                null,
+                                records
+                        );
+                    }
+                }
+            }
+        }
+
+        // 2. Projects and Experience Sections
+        for (String secKey : List.of(ResumeSectionParserService.SECTION_PROJECTS, ResumeSectionParserService.SECTION_EXPERIENCE)) {
+            if (sections.containsKey(secKey)) {
+                String secText = sections.get(secKey);
+                if (secText != null) {
+                    for (String rawLine : secText.split("\\r?\\n")) {
+                        String line = rawLine.trim();
+                        if (line.isEmpty()) continue;
+
+                        recordExcludedInlineSpans(line, secKey, records);
+                        recordOwnershipSpans(stripIncidentalAndCertMentions(line), secKey, line, records);
+                        String cleanLine = stripOwnershipClauses(stripIncidentalAndCertMentions(line)).trim();
+                        if (cleanLine.isEmpty()) continue;
+
+                        Matcher stackMatcher = PROJECT_TECH_STACK_LINE_PATTERN.matcher(cleanLine);
+                        if (stackMatcher.matches()) {
+                            appendMatchedRecords(cleanLine, secKey, line, EvidenceTier.DEMONSTRATED, "TECH_STACK_LINE", records);
+                            continue;
+                        }
+
+                        Matcher colonMatcher = PROJECT_COLON_LIST_PATTERN.matcher(cleanLine);
+                        if (colonMatcher.matches()) {
+                            String label = colonMatcher.group(1).trim();
+                            String rest = colonMatcher.group(2).trim();
+                            if (PROJECT_EXCLUDED_LABEL_PATTERN.matcher(label).find()) {
+                                if (KEYWORD_LABEL_PATTERN.matcher(label).find() && !rest.isEmpty()) {
+                                    appendMatchedRecords(rest, secKey, line, EvidenceTier.KEYWORD_ONLY, "KEYWORD_LABEL", records);
+                                }
+                                continue;
+                            }
+                            if (!NON_TECH_METADATA_PATTERN.matcher(label).find()
+                                    && !NON_TECH_METADATA_PATTERN.matcher(rest).find()
+                                    && !rest.isEmpty()) {
+                                appendMatchedRecords(rest, secKey, line, EvidenceTier.DEMONSTRATED, "COLON_METADATA", records);
+                            }
+                        }
+
+                        if (cleanLine.contains("|")) {
+                            String[] parts = cleanLine.split("\\|");
+                            for (int i = 1; i < parts.length; i++) {
+                                String segment = parts[i].trim();
+                                if (!segment.isEmpty() && !NON_TECH_METADATA_PATTERN.matcher(segment).find()) {
+                                    appendMatchedRecords(segment, secKey, line, EvidenceTier.DEMONSTRATED, "PIPE_SEGMENT", records);
+                                }
+                            }
+                        }
+
+                        Matcher parenMatcher = PARENTHESIZED_TEXT_PATTERN.matcher(cleanLine);
+                        while (parenMatcher.find()) {
+                            String inside = parenMatcher.group(1).trim();
+                            if (!NON_TECH_METADATA_PATTERN.matcher(inside).find()) {
+                                appendMatchedRecords(inside, secKey, line, EvidenceTier.DEMONSTRATED, "PARENTHESIZED_LIST", records);
+                            }
+                        }
+
+                        Matcher actionMatcher = USAGE_ACTION_CLAUSE_PATTERN.matcher(cleanLine);
+                        while (actionMatcher.find()) {
+                            for (int g = 1; g <= actionMatcher.groupCount(); g++) {
+                                String group = actionMatcher.group(g);
+                                if (group != null && !group.isBlank()) {
+                                    appendMatchedRecords(group.trim(), secKey, line, EvidenceTier.DEMONSTRATED, "ACTION_CLAUSE", records);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Summary Section
+        if (sections.containsKey(ResumeSectionParserService.SECTION_SUMMARY)) {
+            String summaryText = sections.get(ResumeSectionParserService.SECTION_SUMMARY);
+            if (summaryText != null) {
+                for (String rawLine : summaryText.split("\\r?\\n")) {
+                    String line = rawLine.trim();
+                    if (line.isEmpty()) continue;
+
+                    recordExcludedInlineSpans(line, ResumeSectionParserService.SECTION_SUMMARY, records);
+                    recordOwnershipSpans(stripIncidentalAndCertMentions(line), ResumeSectionParserService.SECTION_SUMMARY, line, records);
+                    String cleanLine = stripOwnershipClauses(stripIncidentalAndCertMentions(line)).trim();
+                    if (cleanLine.isEmpty()) continue;
+
+                    Matcher skillLineMatcher = SUMMARY_SKILL_LINE_PATTERN.matcher(cleanLine);
+                    if (skillLineMatcher.matches()) {
+                        appendMatchedRecords(cleanLine, ResumeSectionParserService.SECTION_SUMMARY, line, EvidenceTier.DECLARED_SKILL, "SUMMARY_SKILL_LINE", records);
+                        continue;
+                    }
+
+                    Matcher usageMatcher = SUMMARY_USAGE_CLAUSE_PATTERN.matcher(cleanLine);
+                    while (usageMatcher.find()) {
+                        for (int g = 1; g <= usageMatcher.groupCount(); g++) {
+                            String group = usageMatcher.group(g);
+                            if (group != null && !group.isBlank()) {
+                                appendMatchedRecords(group.trim(), ResumeSectionParserService.SECTION_SUMMARY, line, EvidenceTier.DEMONSTRATED, "SUMMARY_USAGE_CLAUSE", records);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Header / Preamble Section
+        if (sections.containsKey(ResumeSectionParserService.SECTION_HEADER)) {
+            String headerText = sections.get(ResumeSectionParserService.SECTION_HEADER);
+            if (headerText != null) {
+                for (String rawLine : headerText.split("\\r?\\n")) {
+                    String line = rawLine.trim();
+                    if (line.isEmpty()) continue;
+                    if (line.matches("(?i)^(?:address|contact(?:\\s+no)?|phone|tel|mobile|mail(?:\\s+id)?|email|linkedin|github|portfolio|website)\\s*[:\\-–—].*")) {
+                        continue;
+                    }
+                    if (INTEREST_HOBBY_LINE_PATTERN.matcher(line).find()) {
+                        continue;
+                    }
+                    collectStructuredUnstructuredEvidence(line, ResumeSectionParserService.SECTION_HEADER, records);
+                }
+            }
+        }
+
+        // 5. Education Section (coursework only — parity with existing behavior)
+        if (sections.containsKey(ResumeSectionParserService.SECTION_EDUCATION)) {
+            String eduText = sections.get(ResumeSectionParserService.SECTION_EDUCATION);
+            if (eduText != null) {
+                for (String rawLine : eduText.split("\\r?\\n")) {
+                    String line = rawLine.trim();
+                    if (line.isEmpty()) continue;
+
+                    recordExcludedInlineSpans(line, ResumeSectionParserService.SECTION_EDUCATION, records);
+                    String cleanLine = stripIncidentalAndCertMentions(line).trim();
+                    if (cleanLine.isEmpty()) continue;
+
+                    Matcher cwMatcher = EDUCATION_COURSEWORK_LINE_PATTERN.matcher(cleanLine);
+                    if (cwMatcher.find()) {
+                        String coursework = cwMatcher.group(1);
+                        if (coursework != null && !coursework.isBlank()) {
+                            appendMatchedRecords(coursework.trim(), ResumeSectionParserService.SECTION_EDUCATION, line, EvidenceTier.COURSEWORK_ONLY, "RELEVANT_COURSEWORK", records);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. Certifications Section (informational provenance only — NEVER qualifies in parity mode)
+        if (sections.containsKey(ResumeSectionParserService.SECTION_CERTIFICATIONS)) {
+            String certText = sections.get(ResumeSectionParserService.SECTION_CERTIFICATIONS);
+            if (certText != null) {
+                for (String rawLine : certText.split("\\r?\\n")) {
+                    String line = rawLine.trim();
+                    if (line.isEmpty()) continue;
+                    appendMatchedRecords(line, ResumeSectionParserService.SECTION_CERTIFICATIONS, line, EvidenceTier.CERTIFICATION_MENTION, "CERTIFICATIONS_SECTION", records);
+                }
+            }
+        }
+    }
+
+    private void collectStructuredUnstructuredEvidence(
+            String text,
+            String sourceSection,
+            List<SkillEvidenceRecord> records
+    ) {
+        boolean inExcludedCategory = false;
+        for (String rawLine : text.split("\\r?\\n")) {
+            String line = rawLine.trim();
+            if (line.isEmpty()) {
+                inExcludedCategory = false;
+                continue;
+            }
+            if (INTEREST_HOBBY_LINE_PATTERN.matcher(line).find()) {
+                inExcludedCategory = true;
+                continue;
+            }
+            if (line.matches("(?i)^[A-Za-z0-9/&\\s]{2,40}\\s*[:\\-–—].*")
+                    || line.matches("^[-*•·▪●■□○∙–—▶►▸◆◇✓✔?\\uFFFD\\d.)\\]]+.*")) {
+                inExcludedCategory = false;
+            }
+            if (inExcludedCategory) {
+                continue;
+            }
+
+            recordExcludedInlineSpans(line, sourceSection, records);
+            recordOwnershipSpans(stripIncidentalAndCertMentions(line), sourceSection, line, records);
+            String cleanLine = stripOwnershipClauses(stripIncidentalAndCertMentions(line)).trim();
+            if (cleanLine.isEmpty()) {
+                continue;
+            }
+
+            for (String segment : cleanLine.split("(?<=[.!?])\\s+")) {
+                String seg = segment.trim();
+                if (seg.isEmpty()) {
+                    continue;
+                }
+
+                if (PROJECT_TECH_STACK_LINE_PATTERN.matcher(seg).matches()
+                        || SUMMARY_SKILL_LINE_PATTERN.matcher(seg).matches()) {
+                    appendMatchedRecords(seg, sourceSection, line, EvidenceTier.DECLARED_SKILL, "EXPLICIT_SKILL_LABEL", records);
+                    continue;
+                }
+
+                Matcher colonMatcher = PROJECT_COLON_LIST_PATTERN.matcher(seg);
+                boolean matchedExcludedLabel = false;
+                if (colonMatcher.matches()) {
+                    String label = colonMatcher.group(1).trim();
+                    String rest = colonMatcher.group(2).trim();
+                    if (PROJECT_EXCLUDED_LABEL_PATTERN.matcher(label).find()) {
+                        if (KEYWORD_LABEL_PATTERN.matcher(label).find() && !rest.isEmpty()) {
+                            appendMatchedRecords(rest, sourceSection, line, EvidenceTier.KEYWORD_ONLY, "KEYWORD_LABEL", records);
+                        }
+                        matchedExcludedLabel = true;
+                    } else if (!NON_TECH_METADATA_PATTERN.matcher(label).find()
+                            && !NON_TECH_METADATA_PATTERN.matcher(rest).find()
+                            && !rest.isEmpty()) {
+                        appendMatchedRecords(rest, sourceSection, line, EvidenceTier.DECLARED_SKILL, "COLON_METADATA", records);
+                    }
+                }
+                if (matchedExcludedLabel) {
+                    continue;
+                }
+
+                if (seg.contains("|")) {
+                    String[] parts = seg.split("\\|");
+                    for (int i = 1; i < parts.length; i++) {
+                        String part = parts[i].trim();
+                        if (!part.isEmpty() && !NON_TECH_METADATA_PATTERN.matcher(part).find()) {
+                            appendMatchedRecords(part, sourceSection, line, EvidenceTier.DECLARED_SKILL, "PIPE_SEGMENT", records);
+                        }
+                    }
+                }
+
+                Matcher parenMatcher = PARENTHESIZED_TEXT_PATTERN.matcher(seg);
+                while (parenMatcher.find()) {
+                    String inside = parenMatcher.group(1).trim();
+                    if (!NON_TECH_METADATA_PATTERN.matcher(inside).find()) {
+                        appendMatchedRecords(inside, sourceSection, line, EvidenceTier.DECLARED_SKILL, "PARENTHESIZED_LIST", records);
+                    }
+                }
+
+                boolean hasClauseEvidence = false;
+                if (!HEADER_PROSE_START_PATTERN.matcher(seg).find()
+                        && UNSTRUCTURED_PROFICIENCY_PATTERN.matcher(seg).find()) {
+                    appendMatchedRecords(seg, sourceSection, line, EvidenceTier.DEMONSTRATED, "PROFICIENCY_CLAUSE", records);
+                    hasClauseEvidence = true;
+                } else {
+                    Matcher actionMatcher = USAGE_ACTION_CLAUSE_PATTERN.matcher(seg);
+                    while (actionMatcher.find()) {
+                        for (int g = 1; g <= actionMatcher.groupCount(); g++) {
+                            String group = actionMatcher.group(g);
+                            if (group != null && !group.isBlank()) {
+                                appendMatchedRecords(group.trim(), sourceSection, line, EvidenceTier.DEMONSTRATED, "ACTION_CLAUSE", records);
+                                hasClauseEvidence = true;
+                            }
+                        }
+                    }
+                    Matcher summaryMatcher = SUMMARY_USAGE_CLAUSE_PATTERN.matcher(seg);
+                    while (summaryMatcher.find()) {
+                        for (int g = 1; g <= summaryMatcher.groupCount(); g++) {
+                            String group = summaryMatcher.group(g);
+                            if (group != null && !group.isBlank()) {
+                                appendMatchedRecords(group.trim(), sourceSection, line, EvidenceTier.DEMONSTRATED, "SUMMARY_USAGE_CLAUSE", records);
+                                hasClauseEvidence = true;
+                            }
+                        }
+                    }
+                }
+
+                if (!hasClauseEvidence && looksLikeSkillList(seg)) {
+                    appendMatchedRecords(seg, sourceSection, line, EvidenceTier.DECLARED_SKILL, "CONCISE_SKILL_LIST", records);
+                }
+            }
+        }
+    }
+
+    private void recordOwnershipSpans(
+            String textWithoutIncidental,
+            String sourceSection,
+            String originalLine,
+            List<SkillEvidenceRecord> records
+    ) {
+        if (textWithoutIncidental == null || textWithoutIncidental.isBlank()) {
+            return;
+        }
+        String withoutOrg = processOwnershipPattern(
+                textWithoutIncidental,
+                ORG_OWNERSHIP_START_PATTERN,
+                sourceSection,
+                originalLine,
+                "ORG_OWNERSHIP",
+                records
+        );
+        processOwnershipPattern(
+                withoutOrg,
+                TEAM_OWNERSHIP_START_PATTERN,
+                sourceSection,
+                originalLine,
+                "TEAM_OWNERSHIP",
+                records
+        );
+    }
+
+    private String stripOwnershipClauses(String line) {
+        if (line == null || line.isBlank()) {
+            return "";
+        }
+        String withoutOrg = processOwnershipPattern(line, ORG_OWNERSHIP_START_PATTERN, null, null, null, null);
+        return processOwnershipPattern(withoutOrg, TEAM_OWNERSHIP_START_PATTERN, null, null, null, null);
+    }
+
+    private String processOwnershipPattern(
+            String input,
+            Pattern startPattern,
+            String sourceSection,
+            String originalLine,
+            String reasonCode,
+            List<SkillEvidenceRecord> records
+    ) {
+        Matcher matcher = startPattern.matcher(input);
+        StringBuilder out = new StringBuilder(input.length());
+        int cursor = 0;
+        while (matcher.find()) {
+            if (matcher.start() < cursor) {
+                continue;
+            }
+            int spanEnd = findOwnershipClauseEnd(input, matcher.end());
+            if (spanEnd <= matcher.start()) {
+                continue;
+            }
+            out.append(input, cursor, matcher.start()).append(' ');
+            if (records != null) {
+                String span = input.substring(matcher.start(), spanEnd).trim();
+                if (!span.isEmpty()) {
+                    appendMatchedRecords(span, sourceSection, originalLine, EvidenceTier.EXCLUDED_OWNERSHIP, reasonCode, records);
+                }
+            }
+            cursor = spanEnd;
+        }
+        out.append(input, cursor, input.length());
+        return out.toString();
+    }
+
+    /**
+     * Iterative O(n) clause boundary finder — preserves dotted tech names (Node.js, React.js, v2.0)
+     * while stopping cleanly at ';', newlines, sentence-ending '.', and personal contrast boundaries.
+     */
+    private int findOwnershipClauseEnd(String text, int start) {
+        int len = text.length();
+        int hardEnd = len;
+        for (int i = start; i < len; i++) {
+            char c = text.charAt(i);
+            if (c == ';' || c == '\n' || c == '\r') {
+                hardEnd = i;
+                break;
+            }
+            if (c == '.') {
+                boolean isSentenceEnd = (i + 1 >= len)
+                        || Character.isWhitespace(text.charAt(i + 1))
+                        || text.charAt(i + 1) == '.'
+                        || text.charAt(i + 1) == ';'
+                        || text.charAt(i + 1) == '\n'
+                        || text.charAt(i + 1) == '\r';
+                if (isSentenceEnd) {
+                    hardEnd = i;
+                    break;
+                }
+            }
+        }
+        Matcher contrast = OWNERSHIP_CONTRAST_BOUNDARY.matcher(text.substring(start, hardEnd));
+        if (contrast.find()) {
+            return start + contrast.start();
+        }
+        return hardEnd;
+    }
+
+    private void recordExcludedInlineSpans(String line, String sourceSection, List<SkillEvidenceRecord> records) {
+        Matcher incidentalMatcher = INCIDENTAL_MENTION_PATTERN.matcher(line);
+        while (incidentalMatcher.find()) {
+            String span = incidentalMatcher.group().trim();
+            if (!span.isEmpty()) {
+                appendMatchedRecords(span, sourceSection, line, EvidenceTier.ASPIRATIONAL, "INCIDENTAL_MENTION", records);
+            }
+        }
+        String withoutIncidental = INCIDENTAL_MENTION_PATTERN.matcher(line).replaceAll(" ");
+        Matcher certMatcher = CERT_TITLE_INLINE_PATTERN.matcher(withoutIncidental);
+        while (certMatcher.find()) {
+            String span = certMatcher.group().trim();
+            if (!span.isEmpty()) {
+                appendMatchedRecords(span, sourceSection, line, EvidenceTier.CERTIFICATION_MENTION, "INLINE_CERT", records);
+            }
+        }
+    }
+
+    private void appendMatchedRecords(
+            String clause,
+            String sourceSection,
+            String originalLine,
+            EvidenceTier tier,
+            String reasonCode,
+            List<SkillEvidenceRecord> records
+    ) {
+        if (clause == null || clause.isBlank()) {
+            return;
+        }
+        for (String skill : SkillCatalog.CANONICAL_SKILLS) {
+            List<Pattern> patterns = RESUME_PATTERNS.get(skill);
+            if (patterns == null) {
+                continue;
+            }
+            List<SkillAliasRule> rules = SkillCatalog.getAliasRulesForSkill(skill);
+            for (int i = 0; i < patterns.size(); i++) {
+                Matcher matcher = patterns.get(i).matcher(clause);
+                if (matcher.find()) {
+                    SkillAliasRule rule = i < rules.size() ? rules.get(i) : null;
+                    records.add(new SkillEvidenceRecord(
+                            skill,
+                            matcher.group(),
+                            sourceSection,
+                            originalLine,
+                            tier,
+                            reasonCode,
+                            rule,
+                            tier.countsTowardMatchInParityMode(),
+                            SkillCatalog.CATALOG_VERSION
+                    ));
+                    break;
+                }
+            }
+        }
+    }
+
     private String collectUnstructuredEvidence(String text) {
         StringBuilder sb = new StringBuilder();
         boolean inExcludedCategory = false;
@@ -249,7 +799,7 @@ public class SkillEngineService {
                 continue;
             }
 
-            String cleanLine = stripIncidentalAndCertMentions(line).trim();
+            String cleanLine = stripOwnershipClauses(stripIncidentalAndCertMentions(line)).trim();
             if (cleanLine.isEmpty()) {
                 continue;
             }
@@ -428,7 +978,7 @@ public class SkillEngineService {
                         String line = rawLine.trim();
                         if (line.isEmpty()) continue;
 
-                        String cleanLine = stripIncidentalAndCertMentions(line).trim();
+                        String cleanLine = stripOwnershipClauses(stripIncidentalAndCertMentions(line)).trim();
                         if (cleanLine.isEmpty()) continue;
 
                         // Check for explicit metadata/tech-stack lines (e.g. "Languages/Database: Java, React...")
@@ -497,7 +1047,7 @@ public class SkillEngineService {
                     String line = rawLine.trim();
                     if (line.isEmpty()) continue;
 
-                    String cleanLine = stripIncidentalAndCertMentions(line).trim();
+                    String cleanLine = stripOwnershipClauses(stripIncidentalAndCertMentions(line)).trim();
                     if (cleanLine.isEmpty()) continue;
 
                     Matcher skillLineMatcher = SUMMARY_SKILL_LINE_PATTERN.matcher(cleanLine);

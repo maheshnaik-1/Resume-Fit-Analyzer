@@ -594,4 +594,154 @@ public class SkillEngineServiceTest {
         assertFalse(detected.contains("Docker"), "Arbitrary prose must NOT be detected");
         assertFalse(detected.contains("Kubernetes"), "Arbitrary prose must NOT be detected");
     }
+
+    @Test
+    @DisplayName("32. Dotted technology names preserved in action clauses without breaking sentence boundaries")
+    void testDottedTechnologyNamesInActionClauses() {
+        List<String> nodeAndJs = skillEngineService.detectResumeSkills(
+                "PROJECTS\nBuilt a project using Node.js and JavaScript."
+        );
+        assertEquals(List.of("JavaScript", "Node.js"), nodeAndJs);
+
+        List<String> reactJs = skillEngineService.detectResumeSkills(
+                "PROJECTS\nDeveloped a frontend using React.js."
+        );
+        assertEquals(List.of("React"), reactJs);
+        assertFalse(reactJs.contains("JavaScript"), "React.js must not auto-match JavaScript");
+
+        List<String> nextJs = skillEngineService.detectResumeSkills(
+                "PROJECTS\nImplemented an application using Next.js."
+        );
+        assertFalse(nextJs.contains("JavaScript"), "Next.js must not auto-match JavaScript");
+
+        List<String> vueJs = skillEngineService.detectResumeSkills(
+                "PROJECTS\nUsed Vue.js for frontend development."
+        );
+        assertFalse(vueJs.contains("JavaScript"), "Vue.js must not auto-match JavaScript");
+
+        // Multiple sentences containing dotted tech names
+        List<String> multiSentence = skillEngineService.detectResumeSkills(
+                "PROJECTS\nBuilt backend APIs using Node.js. Deployed services with Docker and React.js."
+        );
+        assertEquals(List.of("Docker", "Node.js", "React"), multiSentence);
+
+        // Ordinary sentence-ending period still terminates clause
+        List<String> boundary = skillEngineService.detectResumeSkills(
+                "PROJECTS\nBuilt REST APIs. Learned AWS later."
+        );
+        assertEquals(List.of("REST API"), boundary);
+
+        // Decimal numbers and abbreviations preserved
+        List<String> decimalsAndAbbr = skillEngineService.detectResumeSkills(
+                "PROJECTS\nReleased v2.0 API using Python 3.11 and FastAPI for U.S. enterprise teams using Java."
+        );
+        assertEquals(List.of("FastAPI", "Java", "Python"), decimalsAndAbbr);
+
+        // Incidental dotted tech mentions stripped cleanly without leaking trailing text
+        List<String> incidentalDotted = skillEngineService.detectResumeSkills(
+                "SUMMARY\nInterested in learning React.js and Docker."
+        );
+        assertTrue(incidentalDotted.isEmpty(), "Incidental dotted tech clause must be stripped completely");
+    }
+
+    @Test
+    @DisplayName("33. Keywords: lines excluded outside SKILLS while legitimate SKILLS & project lines remain valid")
+    void testKeywordsLineExclusionAndLegitimateSkillsPreserved() {
+        assertTrue(skillEngineService.detectResumeSkills("Keywords: Java, Docker, AWS").isEmpty());
+        assertTrue(skillEngineService.detectResumeSkills("PROJECTS\nKeywords: Java, Docker, AWS").isEmpty());
+        assertTrue(skillEngineService.detectResumeSkills("EXPERIENCE\nKeywords: Java, Docker, AWS").isEmpty());
+        assertTrue(skillEngineService.detectResumeSkills("Keyword: Python, React").isEmpty());
+
+        // Header line before a recognized section
+        String headerResume = "Alex Doe\nKeywords: Java, Docker, AWS\n\nSKILLS\nTechnical Skills: Java, Python";
+        assertEquals(List.of("Java", "Python"), skillEngineService.detectResumeSkills(headerResume));
+
+        // Legitimate SKILLS section entries preserved (Option 1)
+        assertEquals(List.of("Java", "Python"), skillEngineService.detectResumeSkills("SKILLS\nTechnical Skills: Java, Python"));
+        assertEquals(List.of("AWS", "Docker", "Java"), skillEngineService.detectResumeSkills("SKILLS\nSkills: Java, Docker, AWS"));
+
+        // Genuine project description using the same technologies
+        assertEquals(
+                List.of("AWS", "Docker", "Java"),
+                skillEngineService.detectResumeSkills("PROJECTS\nDeveloped backend services using Java, Docker, and AWS.")
+        );
+    }
+
+    @Test
+    @DisplayName("34. Dot-preserving clause regex completes rapidly on long malformed input (no ReDoS)")
+    void testClauseRegexLinearPerformance() {
+        String longDotted = "PROJECTS\nBuilt service using " + "Node.js, ".repeat(200) + "and Java.";
+        long startNs = System.nanoTime();
+        List<String> detected = skillEngineService.detectResumeSkills(longDotted);
+        long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
+
+        assertTrue(detected.contains("Node.js"));
+        assertTrue(detected.contains("Java"));
+        assertTrue(elapsedMs < 500L, "Clause regex should stay fast (<500ms), took " + elapsedMs + "ms");
+    }
+
+    @Test
+    @DisplayName("35. Phase 3.4c-3 ownership guards exclude org/team attribution while keeping personal & collaborative work")
+    void testOwnershipGuardsAndPersonalContributions() {
+        // Problematic org/team-owned statements MUST NOT count as demonstrated skills
+        assertTrue(skillEngineService.detectResumeSkills("EXPERIENCE\nOur company migrated its infrastructure to AWS.").isEmpty());
+        assertTrue(skillEngineService.detectResumeSkills("EXPERIENCE\nCollaborated with a team managing Azure.").isEmpty());
+        assertTrue(skillEngineService.detectResumeSkills(
+                "PROJECTS\nWorked on a project where the team used MongoDB; my responsibility was frontend."
+        ).isEmpty());
+        assertTrue(skillEngineService.detectResumeSkills("EXPERIENCE\nThe organization uses Java and Spring Boot.").isEmpty());
+        assertTrue(skillEngineService.detectResumeSkills("EXPERIENCE\nThe organization deployed services using Java and Spring Boot.").isEmpty());
+        assertTrue(skillEngineService.detectResumeSkills("EXPERIENCE\nWorked alongside developers using React.").isEmpty());
+
+        // Legitimate personal & collaborative contributions MUST remain detected
+        assertEquals(List.of("Java"), skillEngineService.detectResumeSkills("EXPERIENCE\nI developed a backend using Java."));
+        assertEquals(List.of("AWS"), skillEngineService.detectResumeSkills("PROJECTS\nBuilt a project using AWS EC2."));
+        assertEquals(List.of("MongoDB"), skillEngineService.detectResumeSkills("PROJECTS\nImplemented MongoDB integration."));
+        assertEquals(List.of("React"), skillEngineService.detectResumeSkills("PROJECTS\nContributed to developing a React application."));
+        assertEquals(List.of("Docker"), skillEngineService.detectResumeSkills("EXPERIENCE\nPersonally configured Docker containers."));
+        assertEquals(List.of("React"), skillEngineService.detectResumeSkills("PROJECTS\nWorked with a team to build a React application."));
+
+        // Rule 3 disabled: passive-voice achievements remain detected
+        assertEquals(List.of("Docker"), skillEngineService.detectResumeSkills("EXPERIENCE\nServices were deployed using Docker."));
+
+        // Contrast clauses preserve personal side while excluding team side
+        assertEquals(
+                List.of("Docker", "REST API", "Spring Boot"),
+                skillEngineService.detectResumeSkills(
+                        "PROJECTS\nWorked on a project where the team used MongoDB; I developed REST APIs using Spring Boot and Docker."
+                )
+        );
+        assertEquals(
+                List.of("AWS", "Docker"),
+                skillEngineService.detectResumeSkills(
+                        "EXPERIENCE\nThe team managed Azure, but I personally configured Docker and AWS EC2."
+                )
+        );
+
+        // Explicit SKILLS section is never suppressed
+        assertEquals(
+                List.of("AWS", "Azure", "Java"),
+                skillEngineService.detectResumeSkills("EXPERIENCE\nOur company migrated to AWS.\n\nSKILLS\nAWS, Azure, Java")
+        );
+
+        // Independent personal evidence elsewhere in same resume preserves skill
+        String mixedResume = "EXPERIENCE\n"
+                + "• Our company migrated its infrastructure to AWS.\n"
+                + "• Worked alongside developers using React.\n\n"
+                + "PROJECTS\n"
+                + "• Built a project using AWS EC2 and contributed to developing a React application.";
+        assertEquals(List.of("AWS", "React"), skillEngineService.detectResumeSkills(mixedResume));
+    }
+
+    @Test
+    @DisplayName("36. Ownership regex stays linear on long input (no ReDoS)")
+    void testOwnershipRegexLinearPerformance() {
+        String longText = "EXPERIENCE\nOur company migrated " + "legacy service, ".repeat(150) + "to AWS.";
+        long startNs = System.nanoTime();
+        List<String> detected = skillEngineService.detectResumeSkills(longText);
+        long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
+
+        assertTrue(detected.isEmpty());
+        assertTrue(elapsedMs < 500L, "Ownership regex should stay fast (<500ms), took " + elapsedMs + "ms");
+    }
 }

@@ -1,11 +1,14 @@
 package com.resumeanalyzer.catalog;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 public final class SkillCatalog {
+
+    public static final String CATALOG_VERSION = "1.0.0";
 
     private SkillCatalog() {
     }
@@ -82,117 +85,298 @@ public final class SkillCatalog {
             "System Design"
     );
 
+    public static final List<SkillAliasRule> ALIAS_RULES;
+
+    public static final Map<String, List<SkillAliasRule>> ALIAS_RULES_BY_SKILL;
+
+    /**
+     * Legacy string-based alias map preserved with 100% key-order, alias-list,
+     * and unmodifiable collection parity with the pre-3.4a catalog.
+     */
     public static final Map<String, List<String>> SKILL_ALIASES;
 
     static {
-        Map<String, List<String>> map = new LinkedHashMap<>();
+        List<SkillAliasRule> rules = new ArrayList<>();
 
         // Programming Languages
-        map.put("Java", List.of("Java", "Core Java", "Java SE"));
-        map.put("Python", List.of("Python", "Python3", "Python Programming"));
-        map.put("C", List.of("C", "C Language"));
-        map.put("C++", List.of("C++", "CPP", "C Plus Plus"));
-        map.put("JavaScript", List.of("JavaScript", "JS", "ECMAScript"));
+        add(rules, "Java", "Java", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Core Java", "Java", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Java SE", "Java", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Python", "Python", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Python3", "Python", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Python Programming", "Python", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "C", "C", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, true, "GUARD_C_LANG", "Guarded against C++, C#, Grade C, Type-C, USB-C, etc.");
+        add(rules, "C Language", "C", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "C++", "C++", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "CPP", "C++", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "C Plus Plus", "C++", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "JavaScript", "JavaScript", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "JS", "JavaScript", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "ECMAScript", "JavaScript", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
 
         // Frontend
-        map.put("HTML", List.of("HTML", "HTML5"));
-        map.put("CSS", List.of("CSS", "CSS3"));
-        map.put("React", List.of("React", "ReactJS", "React.js"));
+        add(rules, "HTML", "HTML", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "HTML5", "HTML", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "CSS", "CSS", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "CSS3", "CSS", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "React", "React", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "ReactJS", "React", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "React.js", "React", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
 
         // Backend
-        map.put("Node.js", List.of("Node.js", "NodeJS"));
-        map.put("FastAPI", List.of("FastAPI", "Fast API"));
-        map.put("Spring Boot", List.of("Spring Boot", "Spring", "SpringBoot"));
-        map.put("Hibernate", List.of("Hibernate", "Hibernate ORM"));
-        map.put("REST API", List.of("REST API", "REST APIs", "RESTful API", "RESTful APIs"));
+        add(rules, "Node.js", "Node.js", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "NodeJS", "Node.js", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "FastAPI", "FastAPI", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Fast API", "FastAPI", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Spring Boot", "Spring Boot", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Spring", "Spring Boot", AliasMatchType.AMBIGUOUS_CONSERVATIVE, AliasScope.RESUME_ONLY, true, "GUARD_SPRING_NOT_SEASON", "Legacy broad alias retained for compatibility; review in Phase 3.4d");
+        add(rules, "SpringBoot", "Spring Boot", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Hibernate", "Hibernate", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Hibernate ORM", "Hibernate", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "REST API", "REST API", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "REST APIs", "REST API", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "RESTful API", "REST API", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "RESTful APIs", "REST API", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
 
         // Database
-        map.put("MySQL", List.of("MySQL", "My SQL"));
-        map.put("MongoDB", List.of("MongoDB", "Mongo DB"));
-        map.put("SQL", List.of("SQL", "Structured Query Language"));
+        add(rules, "MySQL", "MySQL", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "My SQL", "MySQL", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "MongoDB", "MongoDB", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Mongo DB", "MongoDB", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "SQL", "SQL", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Structured Query Language", "SQL", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
 
         // Version Control
-        map.put("Git", List.of("Git", "GitHub", "Github"));
-        map.put("Docker", List.of("Docker", "Docker Container"));
-        map.put("Kubernetes", List.of("Kubernetes", "K8s"));
-        map.put("CI/CD", List.of("CI/CD", "CI CD", "Continuous Integration"));
+        add(rules, "Git", "Git", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "GitHub", "Git", AliasMatchType.AMBIGUOUS_CONSERVATIVE, AliasScope.RESUME_ONLY, false, null, "Hosted platform alias retained for compatibility; review in Phase 3.4d");
+        add(rules, "Github", "Git", AliasMatchType.AMBIGUOUS_CONSERVATIVE, AliasScope.RESUME_ONLY, false, null, "Legacy casing variant retained for exact parity; review in Phase 3.4d");
+
+        add(rules, "Docker", "Docker", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Docker Container", "Docker", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Kubernetes", "Kubernetes", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "K8s", "Kubernetes", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "CI/CD", "CI/CD", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "CI CD", "CI/CD", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Continuous Integration", "CI/CD", AliasMatchType.AMBIGUOUS_CONSERVATIVE, AliasScope.RESUME_ONLY, false, null, "CI alone without CD; retained for compatibility");
 
         // Cloud
-        map.put("AWS", List.of("AWS", "Amazon Web Services", "EC2", "S3", "Lambda"));
-        map.put("Azure", List.of("Azure", "Microsoft Azure"));
-        map.put("Cloud Computing", List.of("Cloud Computing", "Cloud Technologies", "Cloud Platforms", "Cloud Infrastructure"));
-        map.put("Cloud Architecture", List.of("Cloud Architecture", "Cloud Architect"));
+        add(rules, "AWS", "AWS", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Amazon Web Services", "AWS", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "EC2", "AWS", AliasMatchType.IMPLIED_BY_COMPONENT, AliasScope.RESUME_ONLY, false, null, "AWS-specific compute service");
+        add(rules, "S3", "AWS", AliasMatchType.IMPLIED_BY_COMPONENT, AliasScope.RESUME_ONLY, false, null, "AWS-specific object storage service");
+        add(rules, "Lambda", "AWS", AliasMatchType.IMPLIED_BY_COMPONENT, AliasScope.RESUME_ONLY, false, null, "AWS-specific serverless service");
+
+        add(rules, "Azure", "Azure", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Microsoft Azure", "Azure", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Cloud Computing", "Cloud Computing", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Cloud Technologies", "Cloud Computing", AliasMatchType.EXACT_SYNONYM, AliasScope.RESUME_ONLY, false, null, null);
+        add(rules, "Cloud Platforms", "Cloud Computing", AliasMatchType.EXACT_SYNONYM, AliasScope.RESUME_ONLY, false, null, null);
+        add(rules, "Cloud Infrastructure", "Cloud Computing", AliasMatchType.EXACT_SYNONYM, AliasScope.RESUME_ONLY, false, null, null);
+
+        add(rules, "Cloud Architecture", "Cloud Architecture", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Cloud Architect", "Cloud Architecture", AliasMatchType.EXACT_SYNONYM, AliasScope.RESUME_ONLY, false, null, null);
 
         // Data Science
-        map.put("Pandas", List.of("Pandas", "Pandas Library"));
-        map.put("Statistics", List.of("Statistics", "Statistical Analysis"));
-        map.put("Power BI", List.of("Power BI", "PowerBI"));
-        map.put("Data Visualization", List.of("Data Visualization", "Visualization"));
+        add(rules, "Pandas", "Pandas", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Pandas Library", "Pandas", AliasMatchType.EXACT_SYNONYM, AliasScope.RESUME_ONLY, false, null, null);
+
+        add(rules, "Statistics", "Statistics", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Statistical Analysis", "Statistics", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Power BI", "Power BI", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "PowerBI", "Power BI", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Data Visualization", "Data Visualization", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Visualization", "Data Visualization", AliasMatchType.AMBIGUOUS_CONSERVATIVE, AliasScope.RESUME_ONLY, false, null, "Legacy broad alias retained for compatibility; review in Phase 3.4d");
 
         // AI
-        map.put("Machine Learning", List.of("Machine Learning", "ML"));
-        map.put("Deep Learning", List.of("Deep Learning", "DL"));
-        map.put("TensorFlow", List.of("TensorFlow", "Tensor Flow"));
-        map.put("PyTorch", List.of("PyTorch", "TorchVision", "TorchText"));
-        map.put("NLP", List.of("NLP", "Natural Language Processing"));
+        add(rules, "Machine Learning", "Machine Learning", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "ML", "Machine Learning", AliasMatchType.EXACT_SYNONYM, AliasScope.RESUME_ONLY, true, "GUARD_ML_ACRONYM", "Short acronym guarded by ML_PATTERN");
+
+        add(rules, "Deep Learning", "Deep Learning", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "DL", "Deep Learning", AliasMatchType.EXACT_SYNONYM, AliasScope.RESUME_ONLY, true, "GUARD_DL_NOT_LICENSE", "Short acronym guarded against driver's license");
+
+        add(rules, "TensorFlow", "TensorFlow", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Tensor Flow", "TensorFlow", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "PyTorch", "PyTorch", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "TorchVision", "PyTorch", AliasMatchType.IMPLIED_BY_COMPONENT, AliasScope.RESUME_ONLY, false, null, "PyTorch vision library");
+        add(rules, "TorchText", "PyTorch", AliasMatchType.IMPLIED_BY_COMPONENT, AliasScope.RESUME_ONLY, false, null, "PyTorch text library");
+
+        add(rules, "NLP", "NLP", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Natural Language Processing", "NLP", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
 
         // Data Engineering
-        map.put("ETL", List.of("ETL", "Extract Transform Load"));
-        map.put("Data Warehousing", List.of("Data Warehouse", "Data Warehousing"));
-        map.put("Data Processing", List.of("Data Processing", "Data Pipeline"));
+        add(rules, "ETL", "ETL", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Extract Transform Load", "ETL", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Data Warehouse", "Data Warehousing", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Data Warehousing", "Data Warehousing", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Data Processing", "Data Processing", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Data Pipeline", "Data Processing", AliasMatchType.AMBIGUOUS_CONSERVATIVE, AliasScope.RESUME_ONLY, false, null, "Broad pipeline term retained for compatibility");
 
         // CS Fundamentals
-        map.put("OOP", List.of("OOP", "Object Oriented Programming"));
-        map.put("Algorithms", List.of("Algorithms", "Algorithm Design"));
-        map.put("Data Structures", List.of("Data Structures", "DS & Algo", "DS/Algo"));
-        map.put("DSA", List.of("DSA", "Data Structures and Algorithms"));
-        map.put("Problem Solving", List.of("Problem Solving", "Analytical Thinking"));
+        add(rules, "OOP", "OOP", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Object Oriented Programming", "OOP", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Algorithms", "Algorithms", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Algorithm Design", "Algorithms", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Data Structures", "Data Structures", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "DS & Algo", "Data Structures", AliasMatchType.EXACT_SYNONYM, AliasScope.RESUME_ONLY, false, "GUARD_DS_NOT_BRANCH", "Guarded against CSE(DS) degree branch labels");
+        add(rules, "DS/Algo", "Data Structures", AliasMatchType.EXACT_SYNONYM, AliasScope.RESUME_ONLY, false, "GUARD_DS_NOT_BRANCH", "Guarded against CSE(DS) degree branch labels");
+
+        add(rules, "DSA", "DSA", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Data Structures and Algorithms", "DSA", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Problem Solving", "Problem Solving", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Analytical Thinking", "Problem Solving", AliasMatchType.EXACT_SYNONYM, AliasScope.RESUME_ONLY, false, null, null);
 
         // Testing
-        map.put("Manual Testing", List.of("Manual Testing", "Software Testing"));
-        map.put("Selenium", List.of("Selenium", "Selenium WebDriver"));
-        map.put("JUnit", List.of("JUnit", "JUnit5"));
-        map.put("Bug Tracking", List.of("Bug Tracking", "Bug Fixing"));
+        add(rules, "Manual Testing", "Manual Testing", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Software Testing", "Manual Testing", AliasMatchType.AMBIGUOUS_CONSERVATIVE, AliasScope.RESUME_ONLY, false, null, "Legacy broad alias retained for compatibility; review in Phase 3.4d");
+
+        add(rules, "Selenium", "Selenium", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Selenium WebDriver", "Selenium", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "JUnit", "JUnit", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "JUnit5", "JUnit", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Bug Tracking", "Bug Tracking", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Bug Fixing", "Bug Tracking", AliasMatchType.AMBIGUOUS_CONSERVATIVE, AliasScope.RESUME_ONLY, false, null, "Legacy broad alias retained for compatibility");
 
         // iOS
-        map.put("Swift", List.of("Swift", "Swift Language", "Swift Programming"));
-        map.put("SwiftUI", List.of("SwiftUI"));
-        map.put("UIKit", List.of("UIKit"));
-        map.put("Objective-C", List.of("Objective-C", "Objective C"));
-        map.put("Xcode", List.of("Xcode"));
-        map.put("iOS Development", List.of("iOS Development", "iOS"));
+        add(rules, "Swift", "Swift", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, true, "GUARD_SWIFT_NOT_BANKING", "Guarded against SWIFT banking code/transfer");
+        add(rules, "Swift Language", "Swift", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Swift Programming", "Swift", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "SwiftUI", "SwiftUI", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "UIKit", "UIKit", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Objective-C", "Objective-C", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Objective C", "Objective-C", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Xcode", "Xcode", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "iOS Development", "iOS Development", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "iOS", "iOS Development", AliasMatchType.AMBIGUOUS_CONSERVATIVE, AliasScope.RESUME_ONLY, false, null, "Legacy broad OS alias retained for compatibility; review in Phase 3.4d");
 
         // Embedded
-        map.put("Embedded C", List.of("Embedded C", "Embedded-C"));
-        map.put("Microcontrollers", List.of(
-                "Microcontroller",
-                "Microcontrollers",
-                "Arduino",
-                "ESP32",
-                "ESP8266",
-                "STM32",
-                "8051",
-                "PIC"
-        ));
-        map.put("RTOS", List.of("RTOS", "FreeRTOS", "Real Time Operating System"));
-        map.put("Debugging", List.of("Debugging", "Debug"));
+        add(rules, "Embedded C", "Embedded C", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Embedded-C", "Embedded C", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Microcontroller", "Microcontrollers", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Microcontrollers", "Microcontrollers", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Arduino", "Microcontrollers", AliasMatchType.IMPLIED_BY_COMPONENT, AliasScope.RESUME_ONLY, false, null, "Microcontroller board platform");
+        add(rules, "ESP32", "Microcontrollers", AliasMatchType.IMPLIED_BY_COMPONENT, AliasScope.RESUME_ONLY, false, null, "Microcontroller chip family");
+        add(rules, "ESP8266", "Microcontrollers", AliasMatchType.IMPLIED_BY_COMPONENT, AliasScope.RESUME_ONLY, false, null, "Microcontroller chip family");
+        add(rules, "STM32", "Microcontrollers", AliasMatchType.IMPLIED_BY_COMPONENT, AliasScope.RESUME_ONLY, false, null, "Microcontroller chip family");
+        add(rules, "8051", "Microcontrollers", AliasMatchType.IMPLIED_BY_COMPONENT, AliasScope.RESUME_ONLY, false, null, "Microcontroller chip family");
+        add(rules, "PIC", "Microcontrollers", AliasMatchType.IMPLIED_BY_COMPONENT, AliasScope.RESUME_ONLY, false, null, "Microcontroller chip family");
+
+        add(rules, "RTOS", "RTOS", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "FreeRTOS", "RTOS", AliasMatchType.IMPLIED_BY_COMPONENT, AliasScope.RESUME_ONLY, false, null, "Concrete RTOS implementation");
+        add(rules, "Real Time Operating System", "RTOS", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Debugging", "Debugging", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Debug", "Debugging", AliasMatchType.EXACT, AliasScope.RESUME_ONLY, false, null, null);
 
         // Misc
-        map.put("Responsive Design", List.of("Responsive Design", "Responsive UI"));
-        map.put("Communication", List.of("Communication", "Communication Skills"));
-        map.put("Requirement Analysis", List.of("Requirement Analysis", "Requirements Gathering"));
-        map.put("Documentation", List.of("Documentation", "Technical Documentation"));
-        map.put("Cyber Security", List.of("Cyber Security", "Cybersecurity"));
-        map.put("SIEM", List.of("SIEM", "Security Information and Event Management"));
-        map.put("Risk Assessment", List.of("Risk Assessment", "Risk Analysis"));
-        map.put("Spark", List.of("Spark", "Apache Spark"));
-        map.put("Bootstrap", List.of("Bootstrap", "Bootstrap Framework"));
-        map.put("System Design", List.of("System Design", "Software Architecture"));
+        add(rules, "Responsive Design", "Responsive Design", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Responsive UI", "Responsive Design", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
 
-        SKILL_ALIASES = Collections.unmodifiableMap(map);
+        add(rules, "Communication", "Communication", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, "GUARD_COMM_NOT_ECE", "Guarded against Electronics & Communication Engineering");
+        add(rules, "Communication Skills", "Communication", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, "GUARD_COMM_NOT_ECE", "Guarded against Electronics & Communication Engineering");
+
+        add(rules, "Requirement Analysis", "Requirement Analysis", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Requirements Gathering", "Requirement Analysis", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Documentation", "Documentation", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Technical Documentation", "Documentation", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Cyber Security", "Cyber Security", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Cybersecurity", "Cyber Security", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "SIEM", "SIEM", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Security Information and Event Management", "SIEM", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Risk Assessment", "Risk Assessment", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Risk Analysis", "Risk Assessment", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Spark", "Spark", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Apache Spark", "Spark", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Bootstrap", "Bootstrap", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Bootstrap Framework", "Bootstrap", AliasMatchType.EXACT_SYNONYM, AliasScope.RESUME_ONLY, false, null, null);
+
+        add(rules, "System Design", "System Design", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Software Architecture", "System Design", AliasMatchType.AMBIGUOUS_CONSERVATIVE, AliasScope.RESUME_ONLY, false, null, "Legacy broad alias retained for compatibility");
+
+        ALIAS_RULES = List.copyOf(rules);
+
+        Map<String, List<SkillAliasRule>> grouped = new LinkedHashMap<>();
+        for (SkillAliasRule rule : ALIAS_RULES) {
+            grouped.computeIfAbsent(rule.canonicalSkill(), k -> new ArrayList<>()).add(rule);
+        }
+
+        Map<String, List<SkillAliasRule>> immutableRulesBySkill = new LinkedHashMap<>();
+        Map<String, List<String>> legacyAliases = new LinkedHashMap<>();
+        for (Map.Entry<String, List<SkillAliasRule>> entry : grouped.entrySet()) {
+            List<SkillAliasRule> ruleList = List.copyOf(entry.getValue());
+            immutableRulesBySkill.put(entry.getKey(), ruleList);
+            legacyAliases.put(
+                    entry.getKey(),
+                    ruleList.stream().map(SkillAliasRule::alias).toList()
+            );
+        }
+
+        ALIAS_RULES_BY_SKILL = Collections.unmodifiableMap(immutableRulesBySkill);
+        SKILL_ALIASES = Collections.unmodifiableMap(legacyAliases);
+    }
+
+    private static void add(
+            List<SkillAliasRule> rules,
+            String alias,
+            String canonicalSkill,
+            AliasMatchType matchType,
+            AliasScope scope,
+            boolean caseSensitive,
+            String guardRuleId,
+            String notes
+    ) {
+        rules.add(new SkillAliasRule(alias, canonicalSkill, matchType, scope, caseSensitive, guardRuleId, notes));
     }
 
     public static List<String> getAliasesForSkill(String skill) {
         return SKILL_ALIASES.getOrDefault(skill, List.of(skill));
+    }
+
+    public static List<SkillAliasRule> getAliasRulesForSkill(String skill) {
+        return ALIAS_RULES_BY_SKILL.getOrDefault(skill, List.of());
+    }
+
+    public static List<SkillAliasRule> getAliasRulesByType(AliasMatchType matchType) {
+        if (matchType == null) {
+            return List.of();
+        }
+        return ALIAS_RULES.stream()
+                .filter(rule -> rule.matchType() == matchType)
+                .toList();
     }
 }
