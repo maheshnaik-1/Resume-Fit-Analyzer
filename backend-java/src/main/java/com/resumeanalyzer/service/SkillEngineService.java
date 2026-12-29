@@ -120,7 +120,7 @@ public class SkillEngineService {
     private static final Pattern USAGE_ACTION_CLAUSE_PATTERN = Pattern.compile(
             "(?i)\\b(?:using|utilizing|leveraging|via|worked\\s+on|working\\s+on|worked\\s+with|working\\s+with)\\s+(" + CLAUSE_CHAR + "+)"
             + "|(?i)\\b(?:built|developed|implemented|created|programmed|written|simulated|automated|designed|engineered|deployed|modeled|trained|constructed|configured|integrated|maintained|managed|optimized|analyzed|tested|supported|led|architected|administered|refactored|monitored|executed|troubleshot|resolved|delivered|spearheaded|migrated|containerized|orchestrated|scaled|shipped|contributed\\s+to)\\s+(" + CLAUSE_CHAR + "+)"
-            + "|(?i:\\b(?:in|with)\\s+)([A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z][A-Za-z0-9#+.]*)?(?:\\s*(?:,|&|(?i:and)|/)\\s*[A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z][A-Za-z0-9#+.]*)?)*)(?!(?i)\\s+(?:19\\d{2}|20\\d{2}|semester|term|break|quarter|session|fall|winter|summer|code|transfer|network|bic|message|banking|engineering)\\b)"
+            + "|(?i:\\b(?:in|with)\\s+)([A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z][A-Za-z0-9#+.]*)?(?:\\s*(?:,|&|(?i:and)|/)\\s*[A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z][A-Za-z0-9#+.]*)?)*)(?!(?i)\\s+(?:19\\d{2}|20\\d{2}|'?\\d{2}|semester|term|break|quarter|session|fall|winter|summer|cohort|code|transfer|network|bic|message|banking|engineering)\\b)"
     );
 
     private static final Pattern SUMMARY_SKILL_LINE_PATTERN = Pattern.compile(
@@ -172,8 +172,50 @@ public class SkillEngineService {
             Pattern.CASE_INSENSITIVE
     );
 
+    private static final Pattern NON_QUALIFYING_ALIAS_PATTERN = Pattern.compile("(?!)");
+
     private static final Pattern SPRING_PATTERN = Pattern.compile(
-            "(?<!\\w)(?<!(?i)cold\\s)Spring(?![\\w-])(?!(?i)\\s*(?:19\\d{2}|20\\d{2}|semester|term|break|quarter|session|fall|winter|summer))\\b"
+            "(?<!\\w)(?<!(?i)(?:cold|hot|coil|leaf|helical|tension|compression)\\s)"
+            + "Spring(?![\\w-])"
+            + "(?!(?i)\\s*(?:19\\d{2}|20\\d{2}|'?\\d{2}|semester|term|break|quarter|session|fall|winter|summer|cohort|mvc|security|data|cloud|batch|aop|orm|core|xml|webflow|integration|framework))\\b"
+    );
+
+    private static final Pattern IOS_PATTERN = Pattern.compile(
+            "(?<!\\w)(?<!(?i)(?:cisco |juniper |arista |on |tested on |testing on |supported |support for |mdm for |compatible with ))"
+            + "iOS(?![\\w-])"
+            + "(?!(?i)\\s+(?:routers?|switch(?:es)?|cli|commands?|images?|upgrades?|network(?:ing)?|firewalls?|xe|xr|devices?|users?|browsers?|support|mdm|version|config(?:uration)?))\\b"
+    );
+
+    private static final Pattern PIC_PATTERN = Pattern.compile(
+            "(?<!\\w)(?:"
+            + "PIC\\s*[- ]?(?:10|12|16|18|24|32)[A-Za-z0-9]*\\b"
+            + "|(?i:microchip)\\s+PIC\\b"
+            + "|PIC\\s+(?i:microcontrollers?|mcus?|family|series|boards?|chips?|programming|firmware)\\b"
+            + ")"
+    );
+
+    private static final Pattern AWS_LAMBDA_PATTERN = Pattern.compile(
+            "(?i)(?:"
+            + "(?<!\\w)(?:aws|amazon)\\s+lambda(?!\\w)"
+            + "|(?<!\\w)lambda\\s+(?:functions?\\s+(?:on|in)\\s+aws|triggers?|layers?|runtimes?|execution\\s+roles?|cold\\s+starts?|event\\s+sources?)(?!\\w)"
+            + "|(?<!\\w)(?:serverless|api\\s+gateway|s3|dynamodb|sqs|sns|cloudwatch|sam|eventbridge)\\b[^.\\n;]{0,40}\\blambda(?!\\w)"
+            + "|(?<!\\w)lambda\\b[^.\\n;]{0,40}\\b(?:serverless|api\\s+gateway|s3|dynamodb|sqs|sns|cloudwatch|sam|eventbridge)(?!\\w)"
+            + ")"
+    );
+
+    private static final Pattern AWS_S3_PATTERN = Pattern.compile(
+            "(?i)(?:"
+            + "(?<!\\w)(?:aws|amazon)\\s+s3(?!\\w)"
+            + "|(?<!\\w)s3\\s+(?:buckets?|objects?|storage|uploads?|downloads?|presigned|pre-signed|static\\s+hosting|lifecycle|versioning|glacier|endpoints?|triggers?|urls?|uris?)(?!\\w)"
+            + "|(?<!\\w)(?:bucket|object\\s+storage|cloud\\s+storage|ec2|lambda|iam|cloudfront|rds|dynamodb|sqs|sns|cloudwatch|boto3)\\b[^.\\n;]{0,40}\\bs3(?!\\w)"
+            + "|(?<!\\w)s3\\b[^.\\n;]{0,40}\\b(?:bucket|object\\s+storage|cloud\\s+storage|ec2|lambda|iam|cloudfront|rds|dynamodb|sqs|sns|cloudwatch|boto3)(?!\\w)"
+            + ")"
+    );
+
+    private static final Pattern VISUALIZATION_PATTERN = Pattern.compile(
+            "(?<!\\w)(?<!(?i)(?:3d|2d|cad|architectural|architecture|audio|music|sound|video|waveform|molecular|medical|game|graphics|product|interior|mindfulness|guided|network topology|topology|structural|geometric|fluid)\\s)"
+            + "Visualization(?!\\w)",
+            Pattern.CASE_INSENSITIVE
     );
 
     private static final Pattern COMMUNICATION_PATTERN = Pattern.compile(
@@ -212,6 +254,20 @@ public class SkillEngineService {
                     aliasPatterns.add(JS_PATTERN);
                 } else if ("Spring".equalsIgnoreCase(alias)) {
                     aliasPatterns.add(SPRING_PATTERN);
+                } else if ("GitHub".equalsIgnoreCase(alias)) {
+                    aliasPatterns.add(NON_QUALIFYING_ALIAS_PATTERN);
+                } else if ("Software Testing".equalsIgnoreCase(alias)) {
+                    aliasPatterns.add(NON_QUALIFYING_ALIAS_PATTERN);
+                } else if ("iOS".equals(alias)) {
+                    aliasPatterns.add(IOS_PATTERN);
+                } else if ("PIC".equalsIgnoreCase(alias)) {
+                    aliasPatterns.add(PIC_PATTERN);
+                } else if ("Lambda".equalsIgnoreCase(alias)) {
+                    aliasPatterns.add(AWS_LAMBDA_PATTERN);
+                } else if ("S3".equalsIgnoreCase(alias)) {
+                    aliasPatterns.add(AWS_S3_PATTERN);
+                } else if ("Visualization".equalsIgnoreCase(alias)) {
+                    aliasPatterns.add(VISUALIZATION_PATTERN);
                 } else if ("Communication".equalsIgnoreCase(alias)) {
                     aliasPatterns.add(COMMUNICATION_PATTERN);
                 } else if ("Swift".equalsIgnoreCase(alias)) {
