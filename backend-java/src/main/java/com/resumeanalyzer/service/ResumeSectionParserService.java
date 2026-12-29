@@ -247,13 +247,24 @@ public class ResumeSectionParserService {
         final int startIndex;
         final int endIndex;
         final String sectionType;
+        final boolean sublabelCandidate;
 
         SectionHeaderMatch(int startIndex, int endIndex, String sectionType) {
+            this(startIndex, endIndex, sectionType, false);
+        }
+
+        SectionHeaderMatch(int startIndex, int endIndex, String sectionType, boolean sublabelCandidate) {
             this.startIndex = startIndex;
             this.endIndex = endIndex;
             this.sectionType = sectionType;
+            this.sublabelCandidate = sublabelCandidate;
         }
     }
+
+    private static final Pattern PROJECT_INLINE_SKILL_SUBLABEL_PATTERN = Pattern.compile(
+            "^[-#*•·▪●?\\uFFFD\\d.)\\s]*(?:tech\\s+stack|technologies|tools?(?:\\s*(?:&|and|/)\\s*technologies)?)\\s*:\\s*$",
+            Pattern.CASE_INSENSITIVE
+    );
 
     public Map<String, String> segmentSections(String text) {
         if (text == null || text.isBlank()) {
@@ -270,7 +281,9 @@ public class ResumeSectionParserService {
             if (trimmed.length() >= 2 && trimmed.length() <= 60) {
                 String sectionType = matchLineHeading(trimmed);
                 if (sectionType != null) {
-                    matches.add(new SectionHeaderMatch(lineMatcher.start(), lineMatcher.end(), sectionType));
+                    boolean sublabel = SECTION_SKILLS.equals(sectionType)
+                            && PROJECT_INLINE_SKILL_SUBLABEL_PATTERN.matcher(trimmed).matches();
+                    matches.add(new SectionHeaderMatch(lineMatcher.start(), lineMatcher.end(), sectionType, sublabel));
                 }
             }
         }
@@ -281,7 +294,9 @@ public class ResumeSectionParserService {
             String rawHeading = inlineMatcher.group(1);
             String sectionType = mapHeadingToSection(rawHeading);
             if (sectionType != null) {
-                matches.add(new SectionHeaderMatch(inlineMatcher.start(), inlineMatcher.end(), sectionType));
+                boolean sublabel = SECTION_SKILLS.equals(sectionType)
+                        && isInlineSkillSublabel(rawHeading);
+                matches.add(new SectionHeaderMatch(inlineMatcher.start(), inlineMatcher.end(), sectionType, sublabel));
             }
         }
 
@@ -299,6 +314,20 @@ public class ResumeSectionParserService {
                 lastEnd = m.endIndex;
             }
         }
+
+        // 3b. Preserve inline Tech Stack:/Technologies:/Tools: sublabels inside PROJECTS or EXPERIENCE
+        // so they never prematurely switch section state to SECTION_SKILLS.
+        List<SectionHeaderMatch> resolvedMatches = new ArrayList<>(distinctMatches.size());
+        String activeSection = null;
+        for (SectionHeaderMatch m : distinctMatches) {
+            if (m.sublabelCandidate
+                    && (SECTION_PROJECTS.equals(activeSection) || SECTION_EXPERIENCE.equals(activeSection))) {
+                continue;
+            }
+            resolvedMatches.add(m);
+            activeSection = m.sectionType;
+        }
+        distinctMatches = resolvedMatches;
 
         // 4. Slice text into sections
         Map<String, String> sections = new java.util.LinkedHashMap<>();
@@ -348,6 +377,21 @@ public class ResumeSectionParserService {
         if (SUMMARY_HEADING_LINE.matcher(line).matches()) return SECTION_SUMMARY;
         if (OTHER_HEADING_LINE.matcher(line).matches()) return SECTION_OTHER;
         return null;
+    }
+
+    private boolean isInlineSkillSublabel(String rawHeading) {
+        if (rawHeading == null) {
+            return false;
+        }
+        String lower = rawHeading.trim().toLowerCase();
+        return lower.equals("tech stack")
+                || lower.equals("technologies")
+                || lower.equals("technology")
+                || lower.equals("tools")
+                || lower.equals("tool")
+                || lower.equals("tools & technologies")
+                || lower.equals("tools and technologies")
+                || lower.equals("tools/technologies");
     }
 
     private String mapHeadingToSection(String rawHeading) {

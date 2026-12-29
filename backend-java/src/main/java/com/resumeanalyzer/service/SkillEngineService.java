@@ -35,6 +35,10 @@ public class SkillEngineService {
             Pattern.CASE_INSENSITIVE
     );
 
+    private static final Pattern CONTACT_LINE_PATTERN = Pattern.compile(
+            "(?i)^(?:address|contact(?:\\s+no)?|phone|tel|mobile|mail(?:\\s+id)?|email|linkedin|github|portfolio|website)\\s*[:\\-–—].*"
+    );
+
     // Dot-preserving clause character: keeps internal dots (Node.js, React.js, v2.0, U.S.)
     // while terminating cleanly at sentence-ending ". ", EOL/EOF ".", ";", and newlines.
     // Strictly disjoint alternatives keep matching linear (no catastrophic backtracking).
@@ -79,13 +83,15 @@ public class SkillEngineService {
     );
 
     // Rule 2: Third-party / team-owned technology trigger (EXCLUDED_OWNERSHIP / TEAM_OWNERSHIP).
-    // Intentionally excludes infinitive "to build/develop/implement/migrate" so collaborative contributions stay intact.
+    // Intentionally excludes infinitive "to build/develop/implement/migrate" and "my team and I" so personal contributions stay intact.
     private static final Pattern TEAM_OWNERSHIP_START_PATTERN = Pattern.compile(
-            "\\b(?:(?:(?:collaborated|worked\\s+closely|partnered|coordinated|interfaced)\\s+with|worked\\s+alongside)\\s+"
+            "\\b(?:(?:(?:collaborated|worked\\s+closely|partnered|coordinated|interfaced)\\s+with|worked\\s+alongside|assisted|supported)\\s+"
             + "(?:a\\s+|the\\s+|cross[- ]functional\\s+)?(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad)\\s+"
             + "(?:managing|managed|using|used|running|building|maintaining|owning|handling|migrating|migrated|implementing|implemented|deploying|deployed|configuring|configured|integrating|integrated|developing|developed|transitioning|transitioned|switching|switched|adopting|adopted|responsible\\s+for)"
-            + "|(?:where\\s+)?(?:the|our|other|their|another)\\s+(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad)\\s+"
-            + "(?:uses?|used|runs?|running|managed|maintains?|maintained|handled|owned|deployed|built|developed|migrated|implemented|moved|transitioned|switched|adopted|configured|integrated|created|designed|engineered|architected|administered|refactored|containerized|orchestrated|scaled|automated))\\b",
+            + "|(?:where\\s+)?(?:the|our|other|their|another|my)\\s+(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad)(?!\\s+and\\s+i\\b)\\s+"
+            + "(?:uses?|used|runs?|running|managed|maintains?|maintained|handled|owned|deployed|built|developed|migrated|implemented|moved|transitioned|switched|adopted|configured|integrated|created|designed|engineered|architected|administered|refactored|containerized|orchestrated|scaled|automated)"
+            + "|(?:managed|owned|implemented|built|developed|deployed|maintained|configured|migrated|operated|supported|handled|administered)\\s+by\\s+(?:a\\s+|the\\s+|our\\s+|other\\s+|their\\s+)?(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad)"
+            + "|worked\\s+with\\s+(?:a\\s+|the\\s+|our\\s+)?(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad)\\s+on)\\b",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -117,11 +123,16 @@ public class SkillEngineService {
             Pattern.CASE_INSENSITIVE
     );
 
+    private static final Pattern PROJECT_HYPHEN_STACK_PATTERN = Pattern.compile(
+            "^(?:[-*•·▪●■□○∙–—▶►▸◆◇✓✔?\\uFFFD\\s]*).+?\\s+[-–—]\\s+([^-–—]+)$"
+    );
+
     private static final Pattern USAGE_ACTION_CLAUSE_PATTERN = Pattern.compile(
             "(?i)\\b(?:using|utilizing|leveraging|via|worked\\s+on|working\\s+on|worked\\s+with|working\\s+with)\\s+(" + CLAUSE_CHAR + "+)"
-            + "|(?i)\\b(?:built|developed|implemented|created|programmed|written|simulated|automated|designed|engineered|deployed|modeled|trained|constructed|configured|integrated|maintained|managed|optimized|analyzed|tested|supported|led|architected|administered|refactored|monitored|executed|troubleshot|resolved|delivered|spearheaded|migrated|containerized|orchestrated|scaled|shipped|performed|uploaded|contributed\\s+to)\\s+(" + CLAUSE_CHAR + "+)"
+            + "|(?i)\\b(?:built|developed|implemented|created|programmed|written|wrote|authored|simulated|automated|designed|engineered|deployed|provisioned|modeled|trained|constructed|configured|integrated|maintained|managed|optimized|tuned|analyzed|tested|validated|supported|led|architected|administered|refactored|monitored|executed|troubleshot|debugged|resolved|delivered|spearheaded|migrated|containerized|orchestrated|scaled|shipped|performed|uploaded|contributed\\s+to)\\s+(" + CLAUSE_CHAR + "+)"
+            + "|(?i)\\b(dockerized\\s+" + CLAUSE_CHAR + "+)"
             + "|(?i)\\bserved\\s+((?:static|media|web|rest|api|http|https|ml|ai|model|models|content|traffic|requests?|pages?|files?|data|assets?|images?|videos?|documents?|reports?|artifacts?|endpoints?|microservices?|predictions?|inference)\\b(?:" + CLAUSE_CHAR + "*))"
-            + "|(?i:\\b(?:in|with)\\s+)([A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z][A-Za-z0-9#+.]*)?(?:\\s*(?:,|&|(?i:and)|/)\\s*[A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z][A-Za-z0-9#+.]*)?)*)(?!(?i)\\s+(?:19\\d{2}|20\\d{2}|'?\\d{2}|semester|term|break|quarter|session|fall|winter|summer|cohort|code|transfer|network|bic|message|banking|engineering)\\b)"
+            + "|(?i:\\b(?:in|with)\\s+)([A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z0-9][A-Za-z0-9#+.]*)?(?:\\s*(?:,|&|(?i:and)|/)\\s*[A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z0-9][A-Za-z0-9#+.]*)?)*)(?!(?i)\\s+(?:19\\d{2}|20\\d{2}|'?\\d{2}|semester|term|break|quarter|session|fall|winter|summer|cohort|code|transfer|network|bic|message|banking|engineering)\\b)"
     );
 
     private static final Pattern SUMMARY_SKILL_LINE_PATTERN = Pattern.compile(
@@ -131,8 +142,9 @@ public class SkillEngineService {
 
     private static final Pattern SUMMARY_USAGE_CLAUSE_PATTERN = Pattern.compile(
             "(?i)\\b(?:proficient|experienced|skilled|specialized|expertise|background|experience|strong|expert|hands[- ]on)\\s+(?:in|with|as|on)\\s+(" + CLAUSE_CHAR + "+)"
-            + "|(?i)\\b(?:using|utilizing|leveraging|built|developed|implemented|created|maintained|managed|optimized|designed|engineered|deployed|configured|integrated|worked\\s+on|working\\s+with)\\s+(" + CLAUSE_CHAR + "+)"
-            + "|(?i:\\bwith\\s+)([A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z][A-Za-z0-9#+.]*)?(?:\\s*(?:,|&|(?i:and)|/)\\s*[A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z][A-Za-z0-9#+.]*)?)*)"
+            + "|(?i)\\b(?:using|utilizing|leveraging|built|developed|implemented|created|wrote|authored|provisioned|debugged|tuned|validated|leading|maintained|managed|optimized|designed|engineered|deployed|configured|integrated|worked\\s+on|working\\s+with)\\s+(" + CLAUSE_CHAR + "+)"
+            + "|(?i)\\b(dockerized\\s+" + CLAUSE_CHAR + "+)"
+            + "|(?i:\\bwith\\s+)([A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z0-9][A-Za-z0-9#+.]*)?(?:\\s*(?:,|&|(?i:and)|/)\\s*[A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z0-9][A-Za-z0-9#+.]*)?)*)"
     );
 
     private static final Pattern EDUCATION_COURSEWORK_LINE_PATTERN = Pattern.compile(
@@ -176,7 +188,7 @@ public class SkillEngineService {
     private static final Pattern NON_QUALIFYING_ALIAS_PATTERN = Pattern.compile("(?!)");
 
     private static final Pattern SPRING_PATTERN = Pattern.compile(
-            "(?<!\\w)(?<!(?i)(?:cold|hot|coil|leaf|helical|tension|compression)\\s)"
+            "(?<!\\w)(?<!(?i)(?:cold|hot|coil|leaf|helical|tension|compression|mechanical|gas|air|valve|return)\\s)"
             + "Spring(?![\\w-])"
             + "(?!(?i)\\s*(?:19\\d{2}|20\\d{2}|'?\\d{2}|semester|term|break|quarter|session|fall|winter|summer|cohort|mvc|security|data|cloud|batch|aop|orm|core|xml|webflow|integration|framework))\\b"
     );
@@ -220,7 +232,7 @@ public class SkillEngineService {
     );
 
     private static final Pattern NON_DATA_VIS_CONTEXT_PATTERN = Pattern.compile(
-            "\\b(?:blender|autocad|solidworks|unreal(?:\\s+engine)?|unity|opengl|maya|revit|cad|3d\\s+(?:model(?:ing)?|mesh|scene|render(?:ing)?)|mesh|shader|fft|spectrum|waveform|audio|sound|music|architectur(?:e|al)|molecular|mri|ct\\s+scan|meditation|mindfulness|robotics|spatial)\\b",
+            "\\b(?:blender|autocad|solidworks|unreal(?:\\s+engine)?|unity|opengl|maya|revit|cad|3d\\s+(?:model(?:ing)?|mesh|scene|render(?:ing)?)|mesh|shader|fft|spectrum|waveform|audio|sound|music|architectur(?:e|al)|molecular|mri|ct\\s+scan|meditation|mindfulness|robotics|spatial|figma|prototypes?|wireframes?|mockups?|ui\\s+design|ux\\s+design)\\b",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -233,12 +245,37 @@ public class SkillEngineService {
             "(?<!\\w)(?<!:)(?<!(?i)(?:port|ticket|issue|bug|order|invoice|id|no\\.?|#|room|ext\\.?|zip|code|pin|build|version|v|pr|ref|case|item|lot|batch|model|line|page|unit|suite|apt|flat)\\s?)"
             + "(?<!(?i)(?:port|ticket|issue|bug|order|invoice|id|no|room|ext|zip|code|pin|build|version|pr|ref|case|item|lot|batch|model|line|page|unit|suite|apt|flat):\\s)"
             + "8051(?!\\w)"
-            + "(?!(?i)\\s*(?:px|ms|mb|gb|kb|hz|khz|mhz|ghz|ma|v|w|ohm|street|st\\.?|ave\\.?|road|rd\\.?)\\b)"
+            + "(?!(?i)\\s*(?:px|ms|mb|gb|kb|hz|khz|mhz|ghz|ma|v|w|ohm|street|st\\.?|ave\\.?|road|rd\\.?|blvd\\.?|boulevard|drive|dr\\.?|lane|ln\\.?)\\b)"
+            + "(?!(?i)\\s+[A-Za-z]+\\s+(?:street|st\\.?|ave\\.?|avenue|road|rd\\.?|blvd\\.?|boulevard|drive|dr\\.?|lane|ln\\.?)\\b)"
+    );
+
+    private static final Pattern EXCEL_PATTERN = Pattern.compile(
+            "(?<!\\w)(?:Excel|EXCEL|excel(?=(?i)\\s*(?:spreadsheets?|workbooks?|sheets?|macros?|vba|pivots?|charts?|formulas?|tables?|files?|reports?|dashboards?|data|csv|xlsx)))(?!\\w)"
+    );
+
+    private static final Pattern SPARK_PATTERN = Pattern.compile(
+            "(?<!\\w)Spark(?!\\w)(?!(?i)\\s+(?:ignition|plugs?|gap|of\\s+(?:innovation|creativity|interest|curiosity)|interest|creativity|innovation|ideas?))",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern DOCKER_ALIAS_PATTERN = Pattern.compile(
+            "(?<!\\w)(?<!(?i)non-)Docker(?:ized|izing|ize)?(?!\\w)",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern DATA_PIPELINE_PLURAL_PATTERN = Pattern.compile(
+            "(?<!\\w)Data\\s+Pipelines?(?!\\w)",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern RESTFUL_SERVICE_PATTERN = Pattern.compile(
+            "(?<!\\w)RESTful\\s+(?:APIs?|services?|endpoints?|backends?|web\\s+services?)(?!\\w)",
+            Pattern.CASE_INSENSITIVE
     );
 
     private static final Pattern COMMUNICATION_PATTERN = Pattern.compile(
             "(?<!(?i)electronics\\s*&\\s*)(?<!(?i)electronics\\s+and\\s*)(?<!(?i)tele)(?<!(?i)satellite\\s)(?<!(?i)wireless\\s)(?<!(?i)data\\s)(?<!(?i)mass\\s)(?<!(?i)optical\\s)"
-            + "\\bCommunication(?:\\s+Skills?)?\\b(?!(?i)\\s+Engineering)"
+            + "\\bCommunication(?:\\s+Skills?)?\\b(?!(?i)\\s+(?:engineering|systems?|theory|networks?|protocols?|channels?))"
     );
 
     private static final Pattern SWIFT_PATTERN = Pattern.compile(
@@ -293,6 +330,16 @@ public class SkillEngineService {
                     aliasPatterns.add(AWS_S3_PATTERN);
                 } else if ("Visualization".equalsIgnoreCase(alias)) {
                     aliasPatterns.add(VISUALIZATION_PATTERN);
+                } else if ("Excel".equals(alias)) {
+                    aliasPatterns.add(EXCEL_PATTERN);
+                } else if ("Spark".equals(alias)) {
+                    aliasPatterns.add(SPARK_PATTERN);
+                } else if ("Docker".equals(alias)) {
+                    aliasPatterns.add(DOCKER_ALIAS_PATTERN);
+                } else if ("Data Pipeline".equalsIgnoreCase(alias)) {
+                    aliasPatterns.add(DATA_PIPELINE_PLURAL_PATTERN);
+                } else if ("RESTful API".equalsIgnoreCase(alias)) {
+                    aliasPatterns.add(RESTFUL_SERVICE_PATTERN);
                 } else if ("Communication".equalsIgnoreCase(alias)) {
                     aliasPatterns.add(COMMUNICATION_PATTERN);
                 } else if ("Swift".equalsIgnoreCase(alias)) {
@@ -428,7 +475,8 @@ public class SkillEngineService {
                         continue;
                     }
                     if (line.matches("(?i)^[A-Za-z0-9/&\\s]{2,40}\\s*[:\\-–—].*")
-                            || line.matches("^[-*•·▪●■□○∙–—▶►▸◆◇✓✔?\\uFFFD\\d.)\\]]+.*")) {
+                            || line.matches("^[-*•·▪●■□○∙–—▶►▸◆◇✓✔?\\uFFFD\\d.)\\]]+.*")
+                            || (inExcludedCategory && line.contains(",") && !line.contains("|") && looksLikeSkillList(line))) {
                         inExcludedCategory = false;
                     }
                     if (inExcludedCategory) {
@@ -499,6 +547,16 @@ public class SkillEngineService {
                             }
                         }
 
+                        Matcher hyphenStackMatcher = PROJECT_HYPHEN_STACK_PATTERN.matcher(cleanLine);
+                        if (hyphenStackMatcher.matches()) {
+                            String trailing = hyphenStackMatcher.group(1).trim();
+                            if (!trailing.isEmpty()
+                                    && !NON_TECH_METADATA_PATTERN.matcher(trailing).find()
+                                    && looksLikeSkillList(trailing)) {
+                                appendMatchedRecords(trailing, secKey, line, EvidenceTier.DEMONSTRATED, "TECH_STACK_LINE", records);
+                            }
+                        }
+
                         Matcher parenMatcher = PARENTHESIZED_TEXT_PATTERN.matcher(cleanLine);
                         while (parenMatcher.find()) {
                             String inside = parenMatcher.group(1).trim();
@@ -560,7 +618,7 @@ public class SkillEngineService {
                 for (String rawLine : headerText.split("\\r?\\n")) {
                     String line = rawLine.trim();
                     if (line.isEmpty()) continue;
-                    if (line.matches("(?i)^(?:address|contact(?:\\s+no)?|phone|tel|mobile|mail(?:\\s+id)?|email|linkedin|github|portfolio|website)\\s*[:\\-–—].*")) {
+                    if (CONTACT_LINE_PATTERN.matcher(line).matches()) {
                         continue;
                     }
                     if (INTEREST_HOBBY_LINE_PATTERN.matcher(line).find()) {
@@ -621,6 +679,9 @@ public class SkillEngineService {
             }
             if (INTEREST_HOBBY_LINE_PATTERN.matcher(line).find()) {
                 inExcludedCategory = true;
+                continue;
+            }
+            if (CONTACT_LINE_PATTERN.matcher(line).matches()) {
                 continue;
             }
             if (line.matches("(?i)^[A-Za-z0-9/&\\s]{2,40}\\s*[:\\-–—].*")
@@ -941,6 +1002,9 @@ public class SkillEngineService {
                 inExcludedCategory = true;
                 continue;
             }
+            if (CONTACT_LINE_PATTERN.matcher(line).matches()) {
+                continue;
+            }
             if (line.matches("(?i)^[A-Za-z0-9/&\\s]{2,40}\\s*[:\\-–—].*")
                     || line.matches("^[-*•·▪●■□○∙–—▶►▸◆◇✓✔?\\uFFFD\\d.)\\]]+.*")) {
                 inExcludedCategory = false;
@@ -1104,7 +1168,8 @@ public class SkillEngineService {
 
                     // A new labeled category (e.g. "Languages:", "Databases:") or bullet ends the excluded block
                     if (line.matches("(?i)^[A-Za-z0-9/&\\s]{2,40}\\s*[:\\-–—].*")
-                            || line.matches("^[-*•·▪●■□○∙–—▶►▸◆◇✓✔?\\uFFFD\\d.)\\]]+.*")) {
+                            || line.matches("^[-*•·▪●■□○∙–—▶►▸◆◇✓✔?\\uFFFD\\d.)\\]]+.*")
+                            || (inExcludedCategory && line.contains(",") && !line.contains("|") && looksLikeSkillList(line))) {
                         inExcludedCategory = false;
                     }
 
@@ -1164,6 +1229,17 @@ public class SkillEngineService {
                                 if (!segment.isEmpty() && !NON_TECH_METADATA_PATTERN.matcher(segment).find()) {
                                     sb.append(segment).append("\n");
                                 }
+                            }
+                        }
+
+                        // Check for hyphenated project stack lines e.g. "E-Commerce Platform - React, Node.js, MongoDB"
+                        Matcher hyphenStackMatcher = PROJECT_HYPHEN_STACK_PATTERN.matcher(cleanLine);
+                        if (hyphenStackMatcher.matches()) {
+                            String trailing = hyphenStackMatcher.group(1).trim();
+                            if (!trailing.isEmpty()
+                                    && !NON_TECH_METADATA_PATTERN.matcher(trailing).find()
+                                    && looksLikeSkillList(trailing)) {
+                                sb.append(trailing).append("\n");
                             }
                         }
 
