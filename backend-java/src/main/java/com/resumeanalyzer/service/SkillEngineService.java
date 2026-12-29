@@ -65,8 +65,8 @@ public class SkillEngineService {
     // Phase 3.4c-3 contrast-boundary trigger: stops an excluded ownership clause before a personal
     // action clause (e.g. ", but I personally configured ...", ", while I built ...", ", my role ...").
     private static final Pattern OWNERSHIP_CONTRAST_BOUNDARY = Pattern.compile(
-            ",\\s*(?:(?:and|but|while|however|whereas|yet|although|though)\\s+)?(?:(?:(?:i|we)\\s+)?(?:personally\\s+)?(?:have\\s+)?(?:built|building|developed|developing|implemented|implementing|created|creating|maintained|maintaining|managed|managing|optimized|designed|engineered|deployed|configured|integrated|used|using|worked\\s+on|worked\\s+with|working\\s+(?:on|with)|migrated|contributed|authored|wrote)\\b|my\\s+(?:responsibility|role|work|part|focus)\\b)"
-            + "|\\s+(?:and|but|while|however|whereas|yet|although|though)\\s+i\\s+(?:personally\\s+)?(?:have\\s+)?(?:built|developed|implemented|created|maintained|managed|optimized|designed|engineered|deployed|configured|integrated|used|worked\\s+on|worked\\s+with|migrated|contributed|authored|wrote)\\b",
+            ",\\s*(?:(?:and|but|while|however|whereas|yet|although|though)\\s+)?(?:(?:(?:i|we)\\s+)?(?:personally\\s+)?(?:have\\s+)?(?:built|building|developed|developing|implemented|implementing|created|creating|maintained|maintaining|managed|managing|optimized|designed|engineered|deployed|configured|integrated|used|using|worked\\s+on|worked\\s+with|working\\s+(?:on|with)|migrated|contributed|authored|wrote|performed)\\b|my\\s+(?:responsibility|role|work|part|focus)\\b)"
+            + "|\\s+(?:and|but|while|however|whereas|yet|although|though)\\s+i\\s+(?:personally\\s+)?(?:have\\s+)?(?:built|developed|implemented|created|maintained|managed|optimized|designed|engineered|deployed|configured|integrated|used|worked\\s+on|worked\\s+with|migrated|contributed|authored|wrote|performed)\\b",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -79,13 +79,13 @@ public class SkillEngineService {
     );
 
     // Rule 2: Third-party / team-owned technology trigger (EXCLUDED_OWNERSHIP / TEAM_OWNERSHIP).
-    // Intentionally excludes infinitive "to build/develop/implement" so collaborative contributions stay intact.
+    // Intentionally excludes infinitive "to build/develop/implement/migrate" so collaborative contributions stay intact.
     private static final Pattern TEAM_OWNERSHIP_START_PATTERN = Pattern.compile(
             "\\b(?:(?:(?:collaborated|worked\\s+closely|partnered|coordinated|interfaced)\\s+with|worked\\s+alongside)\\s+"
             + "(?:a\\s+|the\\s+|cross[- ]functional\\s+)?(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad)\\s+"
-            + "(?:managing|managed|using|used|running|building|maintaining|owning|handling|responsible\\s+for)"
-            + "|(?:where\\s+)?(?:the|our|other)\\s+(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad)\\s+"
-            + "(?:uses?|used|managed|maintains?|maintained|handled|owned|deployed|built|developed))\\b",
+            + "(?:managing|managed|using|used|running|building|maintaining|owning|handling|migrating|migrated|implementing|implemented|deploying|deployed|configuring|configured|integrating|integrated|developing|developed|transitioning|transitioned|switching|switched|adopting|adopted|responsible\\s+for)"
+            + "|(?:where\\s+)?(?:the|our|other|their|another)\\s+(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad)\\s+"
+            + "(?:uses?|used|runs?|running|managed|maintains?|maintained|handled|owned|deployed|built|developed|migrated|implemented|moved|transitioned|switched|adopted|configured|integrated|created|designed|engineered|architected|administered|refactored|containerized|orchestrated|scaled|automated))\\b",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -119,7 +119,8 @@ public class SkillEngineService {
 
     private static final Pattern USAGE_ACTION_CLAUSE_PATTERN = Pattern.compile(
             "(?i)\\b(?:using|utilizing|leveraging|via|worked\\s+on|working\\s+on|worked\\s+with|working\\s+with)\\s+(" + CLAUSE_CHAR + "+)"
-            + "|(?i)\\b(?:built|developed|implemented|created|programmed|written|simulated|automated|designed|engineered|deployed|modeled|trained|constructed|configured|integrated|maintained|managed|optimized|analyzed|tested|supported|led|architected|administered|refactored|monitored|executed|troubleshot|resolved|delivered|spearheaded|migrated|containerized|orchestrated|scaled|shipped|contributed\\s+to)\\s+(" + CLAUSE_CHAR + "+)"
+            + "|(?i)\\b(?:built|developed|implemented|created|programmed|written|simulated|automated|designed|engineered|deployed|modeled|trained|constructed|configured|integrated|maintained|managed|optimized|analyzed|tested|supported|led|architected|administered|refactored|monitored|executed|troubleshot|resolved|delivered|spearheaded|migrated|containerized|orchestrated|scaled|shipped|performed|uploaded|contributed\\s+to)\\s+(" + CLAUSE_CHAR + "+)"
+            + "|(?i)\\bserved\\s+((?:static|media|web|rest|api|http|https|ml|ai|model|models|content|traffic|requests?|pages?|files?|data|assets?|images?|videos?|documents?|reports?|artifacts?|endpoints?|microservices?|predictions?|inference)\\b(?:" + CLAUSE_CHAR + "*))"
             + "|(?i:\\b(?:in|with)\\s+)([A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z][A-Za-z0-9#+.]*)?(?:\\s*(?:,|&|(?i:and)|/)\\s*[A-Z][A-Za-z0-9#+.]+(?:\\s+[A-Z][A-Za-z0-9#+.]*)?)*)(?!(?i)\\s+(?:19\\d{2}|20\\d{2}|'?\\d{2}|semester|term|break|quarter|session|fall|winter|summer|cohort|code|transfer|network|bic|message|banking|engineering)\\b)"
     );
 
@@ -218,6 +219,23 @@ public class SkillEngineService {
             Pattern.CASE_INSENSITIVE
     );
 
+    private static final Pattern NON_DATA_VIS_CONTEXT_PATTERN = Pattern.compile(
+            "\\b(?:blender|autocad|solidworks|unreal(?:\\s+engine)?|unity|opengl|maya|revit|cad|3d\\s+(?:model(?:ing)?|mesh|scene|render(?:ing)?)|mesh|shader|fft|spectrum|waveform|audio|sound|music|architectur(?:e|al)|molecular|mri|ct\\s+scan|meditation|mindfulness|robotics|spatial)\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern DATA_VIS_CONTEXT_PATTERN = Pattern.compile(
+            "\\b(?:data\\s+visualization|tableau|power\\s*bi|powerbi|matplotlib|seaborn|plotly|d3\\.js|ggplot|looker|kpi|dashboards?|analytics|charts?|histogram|scatter|heatmap|excel|pandas|bi)\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern MCU_8051_PATTERN = Pattern.compile(
+            "(?<!\\w)(?<!:)(?<!(?i)(?:port|ticket|issue|bug|order|invoice|id|no\\.?|#|room|ext\\.?|zip|code|pin|build|version|v|pr|ref|case|item|lot|batch|model|line|page|unit|suite|apt|flat)\\s?)"
+            + "(?<!(?i)(?:port|ticket|issue|bug|order|invoice|id|no|room|ext|zip|code|pin|build|version|pr|ref|case|item|lot|batch|model|line|page|unit|suite|apt|flat):\\s)"
+            + "8051(?!\\w)"
+            + "(?!(?i)\\s*(?:px|ms|mb|gb|kb|hz|khz|mhz|ghz|ma|v|w|ohm|street|st\\.?|ave\\.?|road|rd\\.?)\\b)"
+    );
+
     private static final Pattern COMMUNICATION_PATTERN = Pattern.compile(
             "(?<!(?i)electronics\\s*&\\s*)(?<!(?i)electronics\\s+and\\s*)(?<!(?i)tele)(?<!(?i)satellite\\s)(?<!(?i)wireless\\s)(?<!(?i)data\\s)(?<!(?i)mass\\s)(?<!(?i)optical\\s)"
             + "\\bCommunication(?:\\s+Skills?)?\\b(?!(?i)\\s+Engineering)"
@@ -236,8 +254,11 @@ public class SkillEngineService {
     );
 
     private static final Pattern DS_PATTERN = Pattern.compile(
-            "(?<!(?i)(?:cse|b\\.?tech|m\\.?tech|branch|specialization|nintendo)[\\s(-]*)"
-            + "(?i)\\b(?:data\\s+structures?|ds\\s*&\\s*a(?:lgo(?:rithms?)?)?|ds\\s*/\\s*algo(?:rithms?)?|dsa)\\b"
+            "(?i)\\b(?:data\\s+structures?|ds\\s*&\\s*a(?:lgo(?:rithms?)?)?|ds\\s*/\\s*algo(?:rithms?)?|dsa)\\b"
+    );
+
+    private static final Pattern DS_EXCLUDED_PREFIX_PATTERN = Pattern.compile(
+            "(?i)(?:cse|b\\.?tech|m\\.?tech|branch|specialization|nintendo)$"
     );
 
     static {
@@ -258,6 +279,10 @@ public class SkillEngineService {
                     aliasPatterns.add(NON_QUALIFYING_ALIAS_PATTERN);
                 } else if ("Software Testing".equalsIgnoreCase(alias)) {
                     aliasPatterns.add(NON_QUALIFYING_ALIAS_PATTERN);
+                } else if ("Bug Fixing".equalsIgnoreCase(alias)) {
+                    aliasPatterns.add(NON_QUALIFYING_ALIAS_PATTERN);
+                } else if ("8051".equals(alias)) {
+                    aliasPatterns.add(MCU_8051_PATTERN);
                 } else if ("iOS".equals(alias)) {
                     aliasPatterns.add(IOS_PATTERN);
                 } else if ("PIC".equalsIgnoreCase(alias)) {
@@ -326,15 +351,35 @@ public class SkillEngineService {
         }
 
         Set<String> detected = new HashSet<>();
+        String[] scanLines = null;
 
         for (String skill : SkillCatalog.CANONICAL_SKILLS) {
             List<Pattern> patterns = RESUME_PATTERNS.get(skill);
-            if (patterns != null) {
-                for (Pattern pattern : patterns) {
-                    if (pattern.matcher(textToScan).find()) {
-                        detected.add(skill);
-                        break;
+            if (patterns == null) {
+                continue;
+            }
+            List<SkillAliasRule> rules = SkillCatalog.getAliasRulesForSkill(skill);
+            for (int i = 0; i < patterns.size(); i++) {
+                Pattern pattern = patterns.get(i);
+                SkillAliasRule rule = i < rules.size() ? rules.get(i) : null;
+                boolean matched;
+                if (rule != null && ("Visualization".equalsIgnoreCase(rule.alias()) || isDsRule(rule))) {
+                    if (scanLines == null) {
+                        scanLines = textToScan.split("\\r?\\n");
                     }
+                    matched = false;
+                    for (String scanLine : scanLines) {
+                        if (findQualifyingAliasMatcher(pattern, rule, scanLine) != null) {
+                            matched = true;
+                            break;
+                        }
+                    }
+                } else {
+                    matched = pattern.matcher(textToScan).find();
+                }
+                if (matched) {
+                    detected.add(skill);
+                    break;
                 }
             }
         }
@@ -438,7 +483,8 @@ public class SkillEngineService {
                             }
                             if (!NON_TECH_METADATA_PATTERN.matcher(label).find()
                                     && !NON_TECH_METADATA_PATTERN.matcher(rest).find()
-                                    && !rest.isEmpty()) {
+                                    && !rest.isEmpty()
+                                    && !isTightNumericColonValue(cleanLine, colonMatcher.start(2), rest)) {
                                 appendMatchedRecords(rest, secKey, line, EvidenceTier.DEMONSTRATED, "COLON_METADATA", records);
                             }
                         }
@@ -616,7 +662,8 @@ public class SkillEngineService {
                         matchedExcludedLabel = true;
                     } else if (!NON_TECH_METADATA_PATTERN.matcher(label).find()
                             && !NON_TECH_METADATA_PATTERN.matcher(rest).find()
-                            && !rest.isEmpty()) {
+                            && !rest.isEmpty()
+                            && !isTightNumericColonValue(seg, colonMatcher.start(2), rest)) {
                         appendMatchedRecords(rest, sourceSection, line, EvidenceTier.DECLARED_SKILL, "COLON_METADATA", records);
                     }
                 }
@@ -813,9 +860,9 @@ public class SkillEngineService {
             }
             List<SkillAliasRule> rules = SkillCatalog.getAliasRulesForSkill(skill);
             for (int i = 0; i < patterns.size(); i++) {
-                Matcher matcher = patterns.get(i).matcher(clause);
-                if (matcher.find()) {
-                    SkillAliasRule rule = i < rules.size() ? rules.get(i) : null;
+                SkillAliasRule rule = i < rules.size() ? rules.get(i) : null;
+                Matcher matcher = findQualifyingAliasMatcher(patterns.get(i), rule, clause);
+                if (matcher != null) {
                     records.add(new SkillEvidenceRecord(
                             skill,
                             matcher.group(),
@@ -831,6 +878,53 @@ public class SkillEngineService {
                 }
             }
         }
+    }
+
+    private boolean isTightNumericColonValue(String line, int restStart, String rest) {
+        return restStart > 0
+                && line.charAt(restStart - 1) == ':'
+                && !rest.isEmpty()
+                && Character.isDigit(rest.charAt(0));
+    }
+
+    private boolean isDsRule(SkillAliasRule rule) {
+        String alias = rule.alias();
+        return "DS".equals(alias) || "DS & Algo".equalsIgnoreCase(alias) || "DS/Algo".equalsIgnoreCase(alias);
+    }
+
+    private boolean isExcludedDsMatch(String text, int matchStart) {
+        int end = matchStart;
+        while (end > 0) {
+            char c = text.charAt(end - 1);
+            if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\u000B'
+                    || c == '(' || c == '-') {
+                end--;
+            } else {
+                break;
+            }
+        }
+        if (end == 0) {
+            return false;
+        }
+        int windowStart = Math.max(0, end - 20);
+        return DS_EXCLUDED_PREFIX_PATTERN.matcher(text.substring(windowStart, end)).find();
+    }
+
+    private Matcher findQualifyingAliasMatcher(Pattern pattern, SkillAliasRule rule, String clause) {
+        Matcher matcher = pattern.matcher(clause);
+        while (matcher.find()) {
+            if (rule != null && isDsRule(rule) && isExcludedDsMatch(clause, matcher.start())) {
+                continue;
+            }
+            if (rule != null
+                    && "Visualization".equalsIgnoreCase(rule.alias())
+                    && NON_DATA_VIS_CONTEXT_PATTERN.matcher(clause).find()
+                    && !DATA_VIS_CONTEXT_PATTERN.matcher(clause).find()) {
+                return null;
+            }
+            return matcher;
+        }
+        return null;
     }
 
     private String collectUnstructuredEvidence(String text) {
@@ -884,7 +978,8 @@ public class SkillEngineService {
                         matchedExcludedLabel = true;
                     } else if (!NON_TECH_METADATA_PATTERN.matcher(label).find()
                             && !NON_TECH_METADATA_PATTERN.matcher(rest).find()
-                            && !rest.isEmpty()) {
+                            && !rest.isEmpty()
+                            && !isTightNumericColonValue(seg, colonMatcher.start(2), rest)) {
                         sb.append(rest).append("\n");
                     }
                 }
@@ -1055,7 +1150,8 @@ public class SkillEngineService {
                             }
                             if (!NON_TECH_METADATA_PATTERN.matcher(label).find()
                                     && !NON_TECH_METADATA_PATTERN.matcher(rest).find()
-                                    && !rest.isEmpty()) {
+                                    && !rest.isEmpty()
+                                    && !isTightNumericColonValue(cleanLine, colonMatcher.start(2), rest)) {
                                 sb.append(rest).append("\n");
                             }
                         }
