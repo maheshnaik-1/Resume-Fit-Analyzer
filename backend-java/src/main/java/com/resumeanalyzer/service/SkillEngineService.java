@@ -163,7 +163,7 @@ public class SkillEngineService {
     );
 
     private static final Pattern UNSTRUCTURED_PROSE_STOPWORD_PATTERN = Pattern.compile(
-            "\\b(?:i|me|my|we|our|you|your|he|she|they|their|the|a|an|this|that|these|those|is|are|was|were|be|been|being|have|has|had|do|does|did|will|would|could|should|may|might|must|want|wish|hope|plan|seek|seeking|attended|completed|watched|took|enrolled|graduated|joined|read|wrote|spent|studied|studying|learned|recommended|popular|widely|used|about|for|from|during|since|into|onto|through|across|between|while|because|although|however|before|after|last|next|every|some|many|various|several|also|still|just|very|really|always|book|article|paper|video|tutorial|class|project|team|role|position|job|work|industry|years?|months?)\\b",
+            "\\b(?:i|me|my|we|our|you|your|he|she|they|their|the|a|an|this|that|these|those|is|are|was|were|be|been|being|have|has|had|do|does|did|will|would|could|should|may|might|must|want|wish|hope|plan|seek|seeking|attended|completed|watched|took|enrolled|graduated|joined|read|wrote|spent|studied|studying|learned|recommended|popular|widely|used|about|for|from|during|since|into|onto|through|across|between|while|because|although|however|before|after|last|next(?!(?:\\.js\\b|\\s+js\\b))|every|some|many|various|several|also|still|just|very|really|always|book|article|paper|video|tutorial|class|project|team|role|position|job|work|industry|years?|months?)\\b",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -181,8 +181,22 @@ public class SkillEngineService {
     );
 
     private static final Pattern JS_PATTERN = Pattern.compile(
-            "(?<!\\w)(?<!\\.)JS(?!\\w)",
+            "(?<!\\w)(?<!\\.)(?<!(?i)(?:next|vue|express|node|react)\\s)JS(?!\\w)",
             Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern SQL_PATTERN = Pattern.compile(
+            "(?<!\\w)SQL(?!\\w)",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern POSTGRE_PREFIX_PATTERN = Pattern.compile(
+            "(?i)(?<!\\w)postgre$"
+    );
+
+    private static final Pattern VUE_PATTERN = Pattern.compile(
+            "(?<!\\w)(?<!(?i)(?:deja |déjà |point de |en ))Vue(?![\\w-])"
+            + "(?!(?i)\\s+(?:cinemas?|theatres?|theaters?|hotels?|apartments?|street|st\\.?|ave\\.?|avenue|road|rd\\.?|resorts?|properties|group))\\b"
     );
 
     private static final Pattern NON_QUALIFYING_ALIAS_PATTERN = Pattern.compile("(?!)");
@@ -310,6 +324,10 @@ public class SkillEngineService {
                     aliasPatterns.add(JAVA_PATTERN);
                 } else if ("JS".equals(alias)) {
                     aliasPatterns.add(JS_PATTERN);
+                } else if ("SQL".equals(alias)) {
+                    aliasPatterns.add(SQL_PATTERN);
+                } else if ("Vue".equals(alias)) {
+                    aliasPatterns.add(VUE_PATTERN);
                 } else if ("Spring".equalsIgnoreCase(alias)) {
                     aliasPatterns.add(SPRING_PATTERN);
                 } else if ("GitHub".equalsIgnoreCase(alias)) {
@@ -410,7 +428,7 @@ public class SkillEngineService {
                 Pattern pattern = patterns.get(i);
                 SkillAliasRule rule = i < rules.size() ? rules.get(i) : null;
                 boolean matched;
-                if (rule != null && ("Visualization".equalsIgnoreCase(rule.alias()) || isDsRule(rule))) {
+                if (rule != null && ("Visualization".equalsIgnoreCase(rule.alias()) || isDsRule(rule) || isSqlRule(rule))) {
                     if (scanLines == null) {
                         scanLines = textToScan.split("\\r?\\n");
                     }
@@ -953,6 +971,27 @@ public class SkillEngineService {
         return "DS".equals(alias) || "DS & Algo".equalsIgnoreCase(alias) || "DS/Algo".equalsIgnoreCase(alias);
     }
 
+    private boolean isSqlRule(SkillAliasRule rule) {
+        return "SQL".equals(rule.alias());
+    }
+
+    private boolean isExcludedSqlMatch(String text, int matchStart) {
+        int end = matchStart;
+        while (end > 0) {
+            char c = text.charAt(end - 1);
+            if (c == ' ' || c == '\t') {
+                end--;
+            } else {
+                break;
+            }
+        }
+        if (end == 0) {
+            return false;
+        }
+        int windowStart = Math.max(0, end - 16);
+        return POSTGRE_PREFIX_PATTERN.matcher(text.substring(windowStart, end)).find();
+    }
+
     private boolean isExcludedDsMatch(String text, int matchStart) {
         int end = matchStart;
         while (end > 0) {
@@ -975,6 +1014,9 @@ public class SkillEngineService {
         Matcher matcher = pattern.matcher(clause);
         while (matcher.find()) {
             if (rule != null && isDsRule(rule) && isExcludedDsMatch(clause, matcher.start())) {
+                continue;
+            }
+            if (rule != null && isSqlRule(rule) && isExcludedSqlMatch(clause, matcher.start())) {
                 continue;
             }
             if (rule != null
@@ -1356,7 +1398,18 @@ public class SkillEngineService {
 
         for (String skill : SkillCatalog.CANONICAL_SKILLS) {
             Pattern pattern = JOB_PATTERNS.get(skill);
-            if (pattern != null && pattern.matcher(jobDescription).find()) {
+            if (pattern == null) {
+                continue;
+            }
+            if ("SQL".equals(skill)) {
+                Matcher matcher = pattern.matcher(jobDescription);
+                while (matcher.find()) {
+                    if (!isExcludedSqlMatch(jobDescription, matcher.start())) {
+                        jobSkills.add(skill);
+                        break;
+                    }
+                }
+            } else if (pattern.matcher(jobDescription).find()) {
                 jobSkills.add(skill);
             }
         }

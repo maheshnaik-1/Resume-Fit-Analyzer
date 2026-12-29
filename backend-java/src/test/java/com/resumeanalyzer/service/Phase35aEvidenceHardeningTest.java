@@ -229,10 +229,10 @@ class Phase35aEvidenceHardeningTest {
     }
 
     @Test
-    @DisplayName("6. Compatibility: catalog version 1.0.0, 69 canonical skills, JD canonical-only, coexistence, and linear regex runtime")
+    @DisplayName("6. Compatibility: catalog version 1.1.0, 76 canonical skills, JD canonical-only, coexistence, and linear regex runtime")
     void testCompatibilityAndLinearPerformance() {
-        assertEquals("1.0.0", SkillCatalog.CATALOG_VERSION);
-        assertEquals(69, SkillCatalog.CANONICAL_SKILLS.size());
+        assertEquals("1.1.0", SkillCatalog.CATALOG_VERSION);
+        assertEquals(76, SkillCatalog.CANONICAL_SKILLS.size());
 
         // JD remains strictly canonical-only
         String jd = "Seeking Bug Fixing, port 8051, and 3D visualization experience.";

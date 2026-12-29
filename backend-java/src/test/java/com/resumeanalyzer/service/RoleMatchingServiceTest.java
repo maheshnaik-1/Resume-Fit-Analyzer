@@ -75,15 +75,15 @@ public class RoleMatchingServiceTest {
         assertEquals(List.of("Python", "FastAPI", "REST API", "SQL", "Git", "OOP"),
                 RoleCatalog.ROLE_SKILLS.get("Python Developer"));
 
-        assertEquals(8, RoleCatalog.ROLE_SKILLS.get("Backend Developer").size());
-        assertEquals(7, RoleCatalog.ROLE_SKILLS.get("Frontend Developer").size());
-        assertEquals(8, RoleCatalog.ROLE_SKILLS.get("Full Stack Developer").size());
+        assertEquals(10, RoleCatalog.ROLE_SKILLS.get("Backend Developer").size());
+        assertEquals(8, RoleCatalog.ROLE_SKILLS.get("Frontend Developer").size());
+        assertEquals(10, RoleCatalog.ROLE_SKILLS.get("Full Stack Developer").size());
         assertEquals(6, RoleCatalog.ROLE_SKILLS.get("React Developer").size());
         assertEquals(7, RoleCatalog.ROLE_SKILLS.get("Data Analyst").size());
         assertEquals(7, RoleCatalog.ROLE_SKILLS.get("Data Engineer").size());
-        assertEquals(6, RoleCatalog.ROLE_SKILLS.get("Cloud Engineer").size());
+        assertEquals(7, RoleCatalog.ROLE_SKILLS.get("Cloud Engineer").size());
         assertEquals(6, RoleCatalog.ROLE_SKILLS.get("DevOps Engineer").size());
-        assertEquals(6, RoleCatalog.ROLE_SKILLS.get("Machine Learning Engineer").size());
+        assertEquals(7, RoleCatalog.ROLE_SKILLS.get("Machine Learning Engineer").size());
         assertEquals(6, RoleCatalog.ROLE_SKILLS.get("AI Engineer").size());
         assertEquals(6, RoleCatalog.ROLE_SKILLS.get("Spring Boot Developer").size());
         assertEquals(6, RoleCatalog.ROLE_SKILLS.get("iOS Developer").size());
@@ -119,15 +119,15 @@ public class RoleMatchingServiceTest {
     @Test
     @DisplayName("3. Exact Python HALF_EVEN rounding parity for known fraction ratios")
     void testPartialMatchingAndRoundingParity() {
-        // 1/7 = 14.2857... -> 14.29 (Frontend Developer with 1 skill: "HTML")
+        // 1/8 = 12.50 (Frontend Developer with 1 skill: "HTML")
         List<RoleMatchDto> m1 = roleMatchingService.matchRoles(List.of("HTML"), 18);
         RoleMatchDto frontendMatch = m1.stream().filter(r -> "Frontend Developer".equals(r.getRole())).findFirst().orElseThrow();
-        assertEquals(14.29, frontendMatch.getMatchScore(), 0.0001);
+        assertEquals(12.5, frontendMatch.getMatchScore(), 0.0001);
 
-        // 2/7 = 28.5714... -> 28.57 (Frontend Developer with 2 skills: "HTML", "CSS")
+        // 2/8 = 25.00 (Frontend Developer with 2 skills: "HTML", "CSS")
         List<RoleMatchDto> m2 = roleMatchingService.matchRoles(List.of("HTML", "CSS"), 18);
         RoleMatchDto frontendMatch2 = m2.stream().filter(r -> "Frontend Developer".equals(r.getRole())).findFirst().orElseThrow();
-        assertEquals(28.57, frontendMatch2.getMatchScore(), 0.0001);
+        assertEquals(25.0, frontendMatch2.getMatchScore(), 0.0001);
 
         // 3/8 = 37.50 (Java Developer with 3 skills: "Java", "Spring Boot", "Git")
         List<RoleMatchDto> m3 = roleMatchingService.matchRoles(List.of("Java", "Spring Boot", "Git"), 18);

@@ -20,10 +20,10 @@ public class SkillEngineServiceTest {
     }
 
     @Test
-    @DisplayName("1. Catalog integrity: Exactly 69 canonical skills and 65 alias mappings")
+    @DisplayName("1. Catalog integrity: Exactly 76 canonical skills and 72 alias mappings")
     void testCatalogIntegrity() {
-        assertEquals(69, SkillCatalog.CANONICAL_SKILLS.size(), "Catalog must contain exactly 69 canonical skills");
-        assertEquals(65, SkillCatalog.SKILL_ALIASES.size(), "Catalog must contain exactly 65 alias mappings");
+        assertEquals(76, SkillCatalog.CANONICAL_SKILLS.size(), "Catalog must contain exactly 76 canonical skills");
+        assertEquals(72, SkillCatalog.SKILL_ALIASES.size(), "Catalog must contain exactly 72 alias mappings");
 
         // Verify fallback for unmapped skills
         assertEquals(List.of("Microservices"), SkillCatalog.getAliasesForSkill("Microservices"));
@@ -33,12 +33,12 @@ public class SkillEngineServiceTest {
     }
 
     @Test
-    @DisplayName("2. All 69 canonical skills are recognized when present in resume text")
+    @DisplayName("2. All 76 canonical skills are recognized when present in resume text")
     void testAllCanonicalSkillsRecognition() {
         String allSkillsText = String.join(", ", SkillCatalog.CANONICAL_SKILLS);
         List<String> detected = skillEngineService.detectResumeSkills(allSkillsText);
 
-        assertEquals(69, detected.size(), "Every canonical skill should be detected");
+        assertEquals(76, detected.size(), "Every canonical skill should be detected");
         for (String skill : SkillCatalog.CANONICAL_SKILLS) {
             assertTrue(detected.contains(skill), "Expected skill: " + skill + " was not detected");
         }

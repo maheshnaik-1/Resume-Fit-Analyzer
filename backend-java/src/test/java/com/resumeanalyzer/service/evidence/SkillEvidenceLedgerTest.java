@@ -78,7 +78,7 @@ class SkillEvidenceLedgerTest {
         assertFalse(Character.isHighSurrogate(rec.sourceLine().charAt(rec.sourceLine().length() - 1)));
         assertEquals(longMatchedText, rec.matchedText(), "matchedText must be preserved verbatim");
         assertEquals(rule, rec.aliasRule());
-        assertEquals("1.0.0", rec.catalogVersion());
+        assertEquals("1.1.0", rec.catalogVersion());
 
         // Reject contradictory countsTowardMatch vs evidenceTier
         assertThrows(IllegalArgumentException.class, () -> new SkillEvidenceRecord(

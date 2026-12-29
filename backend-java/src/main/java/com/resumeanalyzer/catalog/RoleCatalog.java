@@ -35,14 +35,14 @@ public final class RoleCatalog {
 
         map.put("Backend Developer", List.of(
                 "Java", "Spring Boot",
-                "FastAPI", "REST API",
-                "SQL", "MySQL",
+                "FastAPI", "Express.js", "REST API",
+                "SQL", "MySQL", "PostgreSQL",
                 "Docker", "Git"
         ));
 
         map.put("Frontend Developer", List.of(
                 "HTML", "CSS",
-                "JavaScript", "React",
+                "JavaScript", "TypeScript", "React",
                 "Bootstrap",
                 "Responsive Design",
                 "Git"
@@ -50,8 +50,8 @@ public final class RoleCatalog {
 
         map.put("Full Stack Developer", List.of(
                 "HTML", "CSS",
-                "JavaScript", "React",
-                "FastAPI", "SQL",
+                "JavaScript", "TypeScript", "React",
+                "FastAPI", "SQL", "PostgreSQL",
                 "Git", "Docker"
         ));
 
@@ -87,6 +87,7 @@ public final class RoleCatalog {
         map.put("Cloud Engineer", List.of(
                 "AWS",
                 "Azure",
+                "GCP",
                 "Docker",
                 "Kubernetes",
                 "Linux",
@@ -105,6 +106,7 @@ public final class RoleCatalog {
         map.put("Machine Learning Engineer", List.of(
                 "Python",
                 "Machine Learning",
+                "Scikit-learn",
                 "TensorFlow",
                 "PyTorch",
                 "Pandas",

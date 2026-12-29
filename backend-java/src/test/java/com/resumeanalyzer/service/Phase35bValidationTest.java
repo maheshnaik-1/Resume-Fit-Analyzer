@@ -213,9 +213,9 @@ class Phase35bValidationTest {
     }
 
     @Test
-    @DisplayName("Compatibility: SkillCatalog stays at 1.0.0 with 69 canonical skills")
+    @DisplayName("Compatibility: SkillCatalog is at 1.1.0 with 76 canonical skills")
     void testCatalogCompatibility() {
-        assertEquals("1.0.0", SkillCatalog.CATALOG_VERSION);
-        assertEquals(69, SkillCatalog.CANONICAL_SKILLS.size());
+        assertEquals("1.1.0", SkillCatalog.CATALOG_VERSION);
+        assertEquals(76, SkillCatalog.CANONICAL_SKILLS.size());
     }
 }

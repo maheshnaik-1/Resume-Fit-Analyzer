@@ -8,7 +8,7 @@ import java.util.Map;
 
 public final class SkillCatalog {
 
-    public static final String CATALOG_VERSION = "1.0.0";
+    public static final String CATALOG_VERSION = "1.1.0";
 
     private SkillCatalog() {
     }
@@ -82,7 +82,14 @@ public final class SkillCatalog {
             "Risk Assessment",
             "Spark",
             "Bootstrap",
-            "System Design"
+            "System Design",
+            "PostgreSQL",
+            "TypeScript",
+            "Next.js",
+            "Vue.js",
+            "Express.js",
+            "GCP",
+            "Scikit-learn"
     );
 
     public static final List<SkillAliasRule> ALIAS_RULES;
@@ -327,6 +334,36 @@ public final class SkillCatalog {
 
         add(rules, "System Design", "System Design", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
         add(rules, "Software Architecture", "System Design", AliasMatchType.AMBIGUOUS_CONSERVATIVE, AliasScope.RESUME_ONLY, false, null, "Legacy broad alias retained for compatibility");
+
+        // Phase 3.6 Catalog Expansion
+        add(rules, "PostgreSQL", "PostgreSQL", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Postgres", "PostgreSQL", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Postgre SQL", "PostgreSQL", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "PostgreSQL database", "PostgreSQL", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "TypeScript", "TypeScript", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Type Script", "TypeScript", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Next.js", "Next.js", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "NextJS", "Next.js", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Next JS", "Next.js", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Vue.js", "Vue.js", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "VueJS", "Vue.js", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Vue JS", "Vue.js", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Vue", "Vue.js", AliasMatchType.AMBIGUOUS_CONSERVATIVE, AliasScope.RESUME_ONLY, true, "GUARD_VUE_NOT_PROSE", "Case-sensitive and guarded against non-tech Vue uses");
+
+        add(rules, "Express.js", "Express.js", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "ExpressJS", "Express.js", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Express JS", "Express.js", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "GCP", "GCP", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Google Cloud Platform", "GCP", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "Google Cloud", "GCP", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+
+        add(rules, "Scikit-learn", "Scikit-learn", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "scikit learn", "Scikit-learn", AliasMatchType.EXACT, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
+        add(rules, "sklearn", "Scikit-learn", AliasMatchType.EXACT_SYNONYM, AliasScope.BOTH_JD_AND_RESUME, false, null, null);
 
         ALIAS_RULES = List.copyOf(rules);
 

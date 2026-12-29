@@ -32,15 +32,16 @@ class SkillCatalogInvariantTest {
             "Swift", "SwiftUI", "UIKit", "Objective-C", "Xcode", "iOS Development",
             "Embedded C", "Microcontrollers", "RTOS", "Debugging",
             "Responsive Design", "Communication", "Requirement Analysis", "Documentation",
-            "Cyber Security", "SIEM", "Risk Assessment", "Spark", "Bootstrap", "System Design"
+            "Cyber Security", "SIEM", "Risk Assessment", "Spark", "Bootstrap", "System Design",
+            "PostgreSQL", "TypeScript", "Next.js", "Vue.js", "Express.js", "GCP", "Scikit-learn"
     );
 
     @Test
     void catalogVersionAndCountsMatchBaseline() {
-        assertEquals("1.0.0", SkillCatalog.CATALOG_VERSION);
-        assertEquals(69, SkillCatalog.CANONICAL_SKILLS.size());
-        assertEquals(65, SkillCatalog.SKILL_ALIASES.size());
-        assertEquals(65, SkillCatalog.ALIAS_RULES_BY_SKILL.size());
+        assertEquals("1.1.0", SkillCatalog.CATALOG_VERSION);
+        assertEquals(76, SkillCatalog.CANONICAL_SKILLS.size());
+        assertEquals(72, SkillCatalog.SKILL_ALIASES.size());
+        assertEquals(72, SkillCatalog.ALIAS_RULES_BY_SKILL.size());
         assertEquals(EXPECTED_KEY_ORDER, List.copyOf(SkillCatalog.SKILL_ALIASES.keySet()));
         assertEquals(EXPECTED_KEY_ORDER, List.copyOf(SkillCatalog.ALIAS_RULES_BY_SKILL.keySet()));
 
@@ -116,6 +117,13 @@ class SkillCatalogInvariantTest {
         expected.put("Spark", List.of("Spark", "Apache Spark"));
         expected.put("Bootstrap", List.of("Bootstrap", "Bootstrap Framework"));
         expected.put("System Design", List.of("System Design", "Software Architecture"));
+        expected.put("PostgreSQL", List.of("PostgreSQL", "Postgres", "Postgre SQL", "PostgreSQL database"));
+        expected.put("TypeScript", List.of("TypeScript", "Type Script"));
+        expected.put("Next.js", List.of("Next.js", "NextJS", "Next JS"));
+        expected.put("Vue.js", List.of("Vue.js", "VueJS", "Vue JS", "Vue"));
+        expected.put("Express.js", List.of("Express.js", "ExpressJS", "Express JS"));
+        expected.put("GCP", List.of("GCP", "Google Cloud Platform", "Google Cloud"));
+        expected.put("Scikit-learn", List.of("Scikit-learn", "scikit learn", "sklearn"));
 
         assertEquals(expected, SkillCatalog.SKILL_ALIASES);
         for (Map.Entry<String, List<String>> entry : expected.entrySet()) {

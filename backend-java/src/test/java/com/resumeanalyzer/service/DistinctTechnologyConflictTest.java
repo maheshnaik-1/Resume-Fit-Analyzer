@@ -53,7 +53,10 @@ class DistinctTechnologyConflictTest {
     void testDottedJsFrameworksDoNotFalselyTriggerJavaScript() {
         assertEquals(List.of("React"), skillEngineService.detectResumeSkills("SKILLS\nReact.js"));
         assertEquals(List.of("Node.js"), skillEngineService.detectResumeSkills("SKILLS\nNode.js"));
-        assertTrue(skillEngineService.detectResumeSkills("SKILLS\nVue.js, Next.js, Express.js").isEmpty());
+        assertEquals(
+                List.of("Express.js", "Next.js", "Vue.js"),
+                skillEngineService.detectResumeSkills("SKILLS\nVue.js, Next.js, Express.js")
+        );
         assertEquals(List.of("React"), skillEngineService.detectResumeSkills("SKILLS\nreact.JS"));
 
         // Explicit developer-phrase regressions (conservative .js suffix safeguard)
@@ -108,14 +111,14 @@ class DistinctTechnologyConflictTest {
     void testCloudFrontendDatabaseDistinctness() {
         assertEquals(List.of("Azure"), skillEngineService.detectResumeSkills("SKILLS\nAzure"));
         assertEquals(List.of("Azure"), skillEngineService.detectResumeSkills("SKILLS\nMicrosoft Azure"));
-        assertTrue(skillEngineService.detectResumeSkills("SKILLS\nGCP, Google Cloud Platform").isEmpty());
+        assertEquals(List.of("GCP"), skillEngineService.detectResumeSkills("SKILLS\nGCP, Google Cloud Platform"));
         assertEquals(List.of("AWS"), skillEngineService.detectResumeSkills("SKILLS\nAWS, Amazon Web Services"));
 
-        assertTrue(skillEngineService.detectResumeSkills("SKILLS\nAngular, Vue.js").isEmpty());
+        assertEquals(List.of("Vue.js"), skillEngineService.detectResumeSkills("SKILLS\nAngular, Vue.js"));
         assertEquals(List.of("React"), skillEngineService.detectResumeSkills("SKILLS\nReact"));
 
         assertEquals(List.of("MongoDB"), skillEngineService.detectResumeSkills("SKILLS\nMongoDB"));
-        assertTrue(skillEngineService.detectResumeSkills("SKILLS\nPostgreSQL").isEmpty());
+        assertEquals(List.of("PostgreSQL"), skillEngineService.detectResumeSkills("SKILLS\nPostgreSQL"));
         assertEquals(List.of("MySQL"), skillEngineService.detectResumeSkills("SKILLS\nMySQL"));
         assertFalse(skillEngineService.detectResumeSkills("SKILLS\nMySQL").contains("MongoDB"));
     }
@@ -160,11 +163,11 @@ class DistinctTechnologyConflictTest {
     }
 
     @Test
-    @DisplayName("7. Catalog alias parity remains unchanged (no aliases added, removed, or tightened)")
+    @DisplayName("7. Catalog alias parity remains unchanged (Phase 3.6 additive expansion; legacy aliases preserved)")
     void testCatalogParityUnchanged() {
-        assertEquals("1.0.0", SkillCatalog.CATALOG_VERSION);
-        assertEquals(69, SkillCatalog.CANONICAL_SKILLS.size());
-        assertEquals(65, SkillCatalog.SKILL_ALIASES.size());
+        assertEquals("1.1.0", SkillCatalog.CATALOG_VERSION);
+        assertEquals(76, SkillCatalog.CANONICAL_SKILLS.size());
+        assertEquals(72, SkillCatalog.SKILL_ALIASES.size());
         assertTrue(SkillCatalog.getAliasesForSkill("Spring Boot").contains("Spring"));
         assertTrue(SkillCatalog.getAliasesForSkill("Git").contains("GitHub"));
         assertTrue(SkillCatalog.getAliasesForSkill("Manual Testing").contains("Software Testing"));
