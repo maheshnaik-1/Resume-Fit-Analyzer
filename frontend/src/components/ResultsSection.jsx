@@ -1,5 +1,6 @@
 import ResultCard from "./ResultCard";
 import AnimatedNumber from "./AnimatedNumber";
+import JobRequirementsPanel from "./JobRequirementsPanel";
 import SkillEvidencePanel from "./SkillEvidencePanel";
 import { generatePDF } from "../utils/pdfGenerator";
 
@@ -489,6 +490,8 @@ function ResultsSection({
                     />
                 </div>
             </div>
+
+            <JobRequirementsPanel requirementAnalysis={result.requirement_analysis} />
 
             <SkillEvidencePanel evidence={result.skill_evidence} />
 </div>

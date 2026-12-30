@@ -1243,3 +1243,173 @@
         border-radius:14px;
     }
 }
+
+/* ==========================================================
+   JOB REQUIREMENTS ANALYSIS (PHASE 3.10)
+========================================================== */
+
+.job-requirements-section{
+    grid-column:1 / -1;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:18px 24px;
+    box-sizing:border-box;
+    box-shadow:var(--card-shadow);
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    width:100%;
+}
+
+.job-requirements-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+.job-requirements-heading h2{
+    font-size:15px;
+    font-weight:700;
+    color:var(--text);
+    margin:0;
+    line-height:1.25;
+}
+
+.job-requirements-heading p{
+    font-size:12.5px;
+    color:var(--text-muted);
+    margin:4px 0 0;
+}
+
+.job-requirements-groups{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));
+    gap:14px;
+}
+
+.job-requirements-group{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+
+.job-requirements-group-title{
+    font-size:13px;
+    font-weight:700;
+    color:var(--text-secondary);
+    margin:0;
+}
+
+.job-requirements-list{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+
+.job-requirement-row{
+    background:var(--surface-subtle);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:10px 14px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+}
+
+.job-requirement-row-top{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+}
+
+.job-requirement-label{
+    font-size:13px;
+    font-weight:700;
+    color:var(--text);
+}
+
+.job-requirement-badges{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    flex-wrap:wrap;
+}
+
+.job-requirement-level,
+.job-requirement-status{
+    font-size:11.5px;
+    font-weight:600;
+    padding:2px 8px;
+    border-radius:999px;
+    border:1px solid var(--border);
+    background:var(--surface);
+    color:var(--text-secondary);
+}
+
+.job-requirement-level.level-mandatory{
+    color:var(--primary);
+    border-color:var(--border-hover);
+}
+
+.job-requirement-status.tone-success{
+    color:var(--success);
+    background:var(--success-bg);
+    border-color:var(--success-border);
+}
+
+.job-requirement-status.tone-warning{
+    color:var(--warning);
+    background:var(--warning-bg);
+    border-color:var(--warning-border);
+}
+
+.job-requirement-status.tone-danger{
+    color:var(--danger);
+    background:var(--danger-bg);
+    border-color:var(--danger-border);
+}
+
+.job-requirement-explanation{
+    margin:0;
+    font-size:12.5px;
+    color:var(--text-secondary);
+    line-height:1.4;
+}
+
+.job-requirement-evidence{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    flex-wrap:wrap;
+}
+
+.job-requirement-evidence-label{
+    font-size:11.5px;
+    font-weight:600;
+    color:var(--text-muted);
+}
+
+.job-requirement-evidence-chip{
+    font-size:11.5px;
+    padding:1px 7px;
+    border-radius:6px;
+    background:var(--surface);
+    border:1px solid var(--border);
+    color:var(--text-secondary);
+}
+
+@media(max-width:767px){
+    .job-requirements-section{
+        padding:16px;
+        border-radius:14px;
+    }
+
+    .job-requirements-groups{
+        grid-template-columns:1fr;
+    }
+}

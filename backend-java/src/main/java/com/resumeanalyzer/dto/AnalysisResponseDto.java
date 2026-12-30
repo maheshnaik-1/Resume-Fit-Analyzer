@@ -58,6 +58,10 @@ public class AnalysisResponseDto {
     @JsonProperty("skill_evidence")
     private List<SkillEvidenceSummaryDto> skillEvidence;
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty("requirement_analysis")
+    private RequirementAnalysisDto requirementAnalysis;
+
     public AnalysisResponseDto() {
     }
 
@@ -253,12 +257,21 @@ public class AnalysisResponseDto {
         this.skillEvidence = skillEvidence;
     }
 
+    public RequirementAnalysisDto getRequirementAnalysis() {
+        return requirementAnalysis;
+    }
+
+    public void setRequirementAnalysis(RequirementAnalysisDto requirementAnalysis) {
+        this.requirementAnalysis = requirementAnalysis;
+    }
+
     /**
      * Returns a shallow copy with transient {@code skillEvidence} omitted so persisted
      * {@code resume_history.result_json} records never retain evidence summaries.
+     * Preserves {@code requirementAnalysis}, which contains no raw resume text.
      */
     public AnalysisResponseDto withoutSkillEvidence() {
-        return new AnalysisResponseDto(
+        AnalysisResponseDto copy = new AnalysisResponseDto(
                 filename,
                 company,
                 role,
@@ -278,6 +291,8 @@ public class AnalysisResponseDto {
                 bestResume,
                 resumeImprovement
         );
+        copy.setRequirementAnalysis(requirementAnalysis);
+        return copy;
     }
 
     @Override
@@ -303,7 +318,8 @@ public class AnalysisResponseDto {
                 Objects.equals(suggestions, that.suggestions) &&
                 Objects.equals(bestResume, that.bestResume) &&
                 Objects.equals(resumeImprovement, that.resumeImprovement) &&
-                Objects.equals(skillEvidence, that.skillEvidence);
+                Objects.equals(skillEvidence, that.skillEvidence) &&
+                Objects.equals(requirementAnalysis, that.requirementAnalysis);
     }
 
     @Override
@@ -311,6 +327,6 @@ public class AnalysisResponseDto {
         return Objects.hash(filename, company, role, targetCompany, targetRole, resumeSummary,
                 jobSkills, matchedSkills, missingSkills, atsScore, scoreBreakdown,
                 recommendedRoles, topMatches, analysisTime, resumeHealth, suggestions,
-                bestResume, resumeImprovement, skillEvidence);
+                bestResume, resumeImprovement, skillEvidence, requirementAnalysis);
     }
 }

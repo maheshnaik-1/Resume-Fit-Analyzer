@@ -4,6 +4,8 @@ import com.resumeanalyzer.catalog.RoleCatalog;
 import com.resumeanalyzer.dto.AnalysisResponseDto;
 import com.resumeanalyzer.dto.AtsCalculationResultDto;
 import com.resumeanalyzer.dto.BestResumeDto;
+import com.resumeanalyzer.dto.RequirementAnalysisDto;
+import com.resumeanalyzer.dto.RequirementComparisonDto;
 import com.resumeanalyzer.dto.ResumeImprovementDto;
 import com.resumeanalyzer.dto.ResumeSummaryDto;
 import com.resumeanalyzer.dto.RoleMatchDto;
@@ -11,6 +13,9 @@ import com.resumeanalyzer.dto.ScoreBreakdownDto;
 import com.resumeanalyzer.dto.SkillAnalysisResultDto;
 import com.resumeanalyzer.service.evidence.SkillEvidenceLedger;
 import com.resumeanalyzer.service.evidence.SkillEvidenceSummaryMapper;
+import com.resumeanalyzer.service.requirements.JobRequirementIntelligenceService;
+import com.resumeanalyzer.service.requirements.JobRequirementProfile;
+import com.resumeanalyzer.service.requirements.RequirementComparisonItem;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -28,8 +33,8 @@ public class AnalysisAssemblyService {
     private final SuggestionService suggestionService;
     private final ResumeHealthService resumeHealthService;
     private final ResumeImprovementService resumeImprovementService;
+    private final JobRequirementIntelligenceService requirementIntelligenceService;
 
-    @Autowired
     public AnalysisAssemblyService(
             ResumeSectionParserService sectionParserService,
             SkillEngineService skillEngineService,
@@ -39,6 +44,29 @@ public class AnalysisAssemblyService {
             ResumeHealthService resumeHealthService,
             ResumeImprovementService resumeImprovementService
     ) {
+        this(
+                sectionParserService,
+                skillEngineService,
+                atsScoringService,
+                roleMatchingService,
+                suggestionService,
+                resumeHealthService,
+                resumeImprovementService,
+                new JobRequirementIntelligenceService(sectionParserService)
+        );
+    }
+
+    @Autowired
+    public AnalysisAssemblyService(
+            ResumeSectionParserService sectionParserService,
+            SkillEngineService skillEngineService,
+            AtsScoringService atsScoringService,
+            RoleMatchingService roleMatchingService,
+            SuggestionService suggestionService,
+            ResumeHealthService resumeHealthService,
+            ResumeImprovementService resumeImprovementService,
+            JobRequirementIntelligenceService requirementIntelligenceService
+    ) {
         this.sectionParserService = sectionParserService;
         this.skillEngineService = skillEngineService;
         this.atsScoringService = atsScoringService;
@@ -46,6 +74,9 @@ public class AnalysisAssemblyService {
         this.suggestionService = suggestionService;
         this.resumeHealthService = resumeHealthService;
         this.resumeImprovementService = resumeImprovementService;
+        this.requirementIntelligenceService = requirementIntelligenceService != null
+                ? requirementIntelligenceService
+                : new JobRequirementIntelligenceService(sectionParserService);
     }
 
     public AnalysisResponseDto assembleAnalysis(
@@ -177,13 +208,45 @@ public class AnalysisAssemblyService {
                 resumeImprovement
         );
 
-        // 9. Optional, transient sanitized evidence summaries (executed ONLY when explicitly requested)
+        // 9. Non-skill job requirement comparisons (informational only; omitted when empty to preserve 18-key API contract)
+        JobRequirementProfile reqProfile = requirementIntelligenceService.analyzeAndCompare(jd, text);
+        if (reqProfile != null && !reqProfile.comparisonResults().isEmpty()) {
+            response.setRequirementAnalysis(toRequirementAnalysisDto(reqProfile));
+        }
+
+        // 10. Optional, transient sanitized evidence summaries (executed ONLY when explicitly requested)
         if (includeEvidence) {
             SkillEvidenceLedger ledger = skillEngineService.extractEvidence(text);
             response.setSkillEvidence(SkillEvidenceSummaryMapper.toSummaries(ledger));
         }
 
         return response;
+    }
+
+    private RequirementAnalysisDto toRequirementAnalysisDto(JobRequirementProfile profile) {
+        if (profile == null || profile.comparisonResults().isEmpty()) {
+            return RequirementAnalysisDto.empty();
+        }
+        List<RequirementComparisonDto> experience = new ArrayList<>();
+        List<RequirementComparisonDto> education = new ArrayList<>();
+        List<RequirementComparisonDto> certifications = new ArrayList<>();
+
+        for (RequirementComparisonItem item : profile.comparisonResults()) {
+            RequirementComparisonDto dto = new RequirementComparisonDto(
+                    item.category().name(),
+                    item.requirementLabel(),
+                    item.level().name(),
+                    item.status().name(),
+                    item.explanation(),
+                    item.evidenceReferences()
+            );
+            switch (item.category()) {
+                case EXPERIENCE -> experience.add(dto);
+                case EDUCATION -> education.add(dto);
+                case CERTIFICATION -> certifications.add(dto);
+            }
+        }
+        return new RequirementAnalysisDto(experience, education, certifications);
     }
 
     public AnalysisResponseDto assembleAnalysis(
