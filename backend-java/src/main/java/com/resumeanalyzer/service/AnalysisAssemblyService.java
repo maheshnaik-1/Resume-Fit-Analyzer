@@ -100,8 +100,9 @@ public class AnalysisAssemblyService {
         List<String> matchedSkills = skillResult.getMatchedSkills();
         List<String> missingSkills = skillResult.getMissingSkills();
 
-        // If jobSkills is empty but target role is selected, resolve requirements from RoleCatalog
-        if ((jobSkills == null || jobSkills.isEmpty()) && !cleanRole.isEmpty()) {
+        // Fall back to RoleCatalog ONLY when the job description text itself is blank.
+        // A non-blank JD with zero recognized skills must not silently substitute unrelated RoleCatalog skills.
+        if (jd.isBlank() && !cleanRole.isEmpty()) {
             for (Map.Entry<String, List<String>> entry : RoleCatalog.ROLE_SKILLS.entrySet()) {
                 if (entry.getKey().equalsIgnoreCase(cleanRole)) {
                     jobSkills = new ArrayList<>(entry.getValue());

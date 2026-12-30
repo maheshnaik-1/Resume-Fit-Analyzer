@@ -175,9 +175,9 @@ class Phase36CatalogExpansionTest {
                 skillEngineService.detectResumeSkills("SKILLS\nPostgreSQL, SQL"));
         assertEquals(List.of("PostgreSQL", "SQL"),
                 skillEngineService.detectResumeSkills("SKILLS\nPostgre SQL, SQL"));
-        assertEquals(List.of("SQL"),
+        assertEquals(List.of("PostgreSQL", "SQL"),
                 skillEngineService.detectResumeSkills("SKILLS\nPostgre  SQL, SQL"));
-        assertEquals(List.of("SQL"),
+        assertEquals(List.of("PostgreSQL", "SQL"),
                 skillEngineService.detectResumeSkills("SKILLS\nPostgre    SQL and SQL"));
         assertParity("SKILLS\nPostgre  SQL, SQL");
 

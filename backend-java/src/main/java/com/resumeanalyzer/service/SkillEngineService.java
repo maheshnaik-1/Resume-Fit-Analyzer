@@ -171,6 +171,71 @@ public class SkillEngineService {
             Pattern.CASE_INSENSITIVE
     );
 
+    /**
+     * Phase 3.8 structured job-description requirement breakdown.
+     * Only {@code requiredSkills} enters {@link #detectJobSkills(String)} and the authoritative ATS Option B denominator.
+     */
+    public record JobDescriptionSkills(
+            List<String> requiredSkills,
+            List<String> preferredSkills,
+            List<String> optionalSkills,
+            List<String> negatedSkills
+    ) {
+        public JobDescriptionSkills {
+            requiredSkills = requiredSkills != null ? List.copyOf(requiredSkills) : List.of();
+            preferredSkills = preferredSkills != null ? List.copyOf(preferredSkills) : List.of();
+            optionalSkills = optionalSkills != null ? List.copyOf(optionalSkills) : List.of();
+            negatedSkills = negatedSkills != null ? List.copyOf(negatedSkills) : List.of();
+        }
+    }
+
+    private enum JdSectionMode {
+        REQUIRED,
+        PREFERRED,
+        OPTIONAL
+    }
+
+    private static final Pattern JD_OPTIONAL_HEADING_PATTERN = Pattern.compile(
+            "^(?:[-*•·▪●■□○∙–—\\s]*)(?:optional(?:\\s+(?:skills?|requirements?|qualifications?|technologies|experience))?|bonus(?:\\s+(?:skills?|points?|qualifications?|requirements?|experience))?|extra\\s+credit)\\s*(?:[:\\-–—]\\s*(.*)|$)",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern JD_PREFERRED_HEADING_PATTERN = Pattern.compile(
+            "^(?:[-*•·▪●■□○∙–—\\s]*)(?:preferred(?:\\s+(?:skills?|requirements?|qualifications?|technologies|experience))?|nice[\\s-]+to[\\s-]+have(?:\\s+(?:skills?|requirements?|qualifications?|experience))?|good[\\s-]+to[\\s-]+have(?:\\s+(?:skills?|requirements?|qualifications?|experience))?|desir(?:ed|able)(?:\\s+(?:skills?|requirements?|qualifications?|experience))?|added\\s+advantage|plus(?:\\s+skills?))\\s*(?:[:\\-–—]\\s*(.*)|$)",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern JD_REQUIRED_HEADING_PATTERN = Pattern.compile(
+            "^(?:[-*•·▪●■□○∙–—\\s]*)(?:required(?:\\s+(?:skills?|requirements?|qualifications?|technologies|experience))?|requirements?|must[\\s-]+have(?:\\s+(?:skills?|requirements?|qualifications?|experience))?|essential(?:\\s+(?:skills?|requirements?|qualifications?|experience))?|mandatory(?:\\s+(?:skills?|requirements?|qualifications?|experience))?|minimum\\s+qualifications?|core\\s+skills?|technical\\s+skills?|skills?)\\s*(?:[:\\-–—]\\s*(.*)|$)",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern JD_NEGATED_CLAUSE_PATTERN = Pattern.compile(
+            "\\b(?:"
+            + "no\\s+(?:prior\\s+|previous\\s+|direct\\s+|hands[- ]on\\s+)?[^.;\\n]{1,60}?\\b(?:required|needed|necessary|expected|mandatory|experience)"
+            + "|not\\s+(?:required|needed|necessary|mandatory|essential|expected|looking\\s+for|seeking)"
+            + "|do(?:es)?\\s+not\\s+(?:require|need|expect)"
+            + "|don'?t\\s+(?:require|need|expect)"
+            + "|without\\s+requiring"
+            + "|not\\s+a\\s+requirement"
+            + ")\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern JD_INLINE_OPTIONAL_PATTERN = Pattern.compile(
+            "(?:\\(\\s*(?:optional|bonus)\\s*\\)|\\b(?:is|are)\\s+(?:optional|a\\s+bonus)\\b)",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern JD_INLINE_PREFERRED_PATTERN = Pattern.compile(
+            "(?:\\(\\s*(?:preferred|nice[\\s-]+to[\\s-]+have|good[\\s-]+to[\\s-]+have|plus|desired)\\s*\\)|\\b(?:is|are)\\s+(?:preferred|nice[\\s-]+to[\\s-]+have|good[\\s-]+to[\\s-]+have|a\\s+plus|desirable|desired)\\b)",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern JD_CONTRAST_SPLIT_PATTERN = Pattern.compile(
+            "(?i)(?:,\\s*|\\s+)(?:but|however|although)\\s+"
+    );
+
     private static final Pattern C_PATTERN = Pattern.compile(
             "(?<!\\w)(?<!(?i)(?:flat|block|sector|room|plot|tower|building|gate|apartment|apt|suite|unit|ward|cabin)\\s)"
             + "(?<!(?i)(?:category|phase|level|tier|step|series|group|section|schedule|part|option|form|item|model|appendix|exhibit|figure|table)\\s)"
@@ -179,13 +244,32 @@ public class SkillEngineService {
             + "(?:C(?![\\w+#]|/[oO]|[)\\]]|[-–—](?:type|usb)|(?i:\\s+plus\\s+plus\\b))|c(?=\\s*(?:programming|language)|/(?:c\\+\\+|cpp)))"
     );
 
+    private static final Pattern CPP_PATTERN = Pattern.compile(
+            "(?<!\\w)C\\+\\+(?:[ \\t]*(?:98|03|11|14|17|20|23))?(?!\\w)",
+            Pattern.CASE_INSENSITIVE
+    );
+
     private static final Pattern JAVA_PATTERN = Pattern.compile(
-            "(?<!\\w)Java(?!\\w)(?!(?i)[\\s/-]+script\\b)",
+            "(?<!\\w)Java(?:[ \\t]*(?:8|11|17|21|25))?(?!\\w)(?!(?i)[\\s/-]+script\\b)",
             Pattern.CASE_INSENSITIVE
     );
 
     private static final Pattern JS_PATTERN = Pattern.compile(
-            "(?<!\\w)(?<!\\.)(?<!(?i)(?:next|vue|express|node|react)\\s)JS(?!\\w)",
+            "(?<!\\w)(?<!\\.)JS(?!\\w)",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern JS_EXCLUDED_PREFIX_PATTERN = Pattern.compile(
+            "(?i)(?<!\\w)(?:next|vue|express|node|react)$"
+    );
+
+    private static final Pattern NODE_JS_PATTERN = Pattern.compile(
+            "(?<!\\w)Node(?:[ \\t]+|-)?JS(?!\\w)",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern CI_CD_PATTERN = Pattern.compile(
+            "(?<!\\w)CI(?:[ \\t]+|-)CD(?!\\w)",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -194,8 +278,8 @@ public class SkillEngineService {
             Pattern.CASE_INSENSITIVE
     );
 
-    private static final Pattern POSTGRE_PREFIX_PATTERN = Pattern.compile(
-            "(?i)(?<!\\w)postgre$"
+    private static final Pattern SQL_EXCLUDED_PREFIX_PATTERN = Pattern.compile(
+            "(?i)(?<!\\w)(?:postgre|my)$"
     );
 
     private static final Pattern VUE_PATTERN = Pattern.compile(
@@ -268,7 +352,9 @@ public class SkillEngineService {
     );
 
     private static final Pattern EXCEL_PATTERN = Pattern.compile(
-            "(?<!\\w)(?:Excel|EXCEL|excel(?=(?i)\\s*(?:spreadsheets?|workbooks?|sheets?|macros?|vba|pivots?|charts?|formulas?|tables?|files?|reports?|dashboards?|data|csv|xlsx)))(?!\\w)"
+            "(?<!\\w)(?<!(?i)(?:to|will|can|could|would|should|must|may|might|who|that|help\\s+teams|teams|you|we|they|candidates?)\\s)"
+            + "(?:(?:Excel|EXCEL)(?!(?i)\\s+(?:under\\s+(?:pressure|stress|tight|deadlines?)|at\\s+(?:problem|multitasking|communicat|fast|working|learning|managing|leading|handling|balancing)|in\\s+(?:a\\s+)?fast[- ]paced)\\b)"
+            + "|excel(?=(?i)\\s+(?:skills?|spreadsheets?|workbooks?|sheets?|macros?|vba|pivots?|charts?|formulas?|tables?|files?|reports?|dashboards?|data|csv|xlsx|functions?|proficienc(?:y|ies)|knowledge|experience|expertise|tools?)\\b))(?!\\w)"
     );
 
     private static final Pattern SPARK_PATTERN = Pattern.compile(
@@ -297,7 +383,7 @@ public class SkillEngineService {
     );
 
     private static final Pattern SWIFT_PATTERN = Pattern.compile(
-            "(?<!\\w)Swift(?![\\w-])(?!(?i)\\s*(?:code|transfer|network|bic|message|banking))\\b"
+            "(?<!\\w)Swift(?![\\w-])(?!(?i)\\s*(?:code|transfer|network|bic|message|banking|response|action|resolution|recovery|delivery|execution|decision|turnaround|escalation|transition|adoption|movement|manner|pace|progress|shift|change|reply|fix|remediation|mitigation|handling|triage|investigation)s?)\\b"
     );
 
     private static final Pattern ML_PATTERN = Pattern.compile(
@@ -319,10 +405,16 @@ public class SkillEngineService {
     private static Pattern compileAliasPattern(String alias) {
         if ("C".equals(alias)) {
             return C_PATTERN;
+        } else if ("C++".equals(alias)) {
+            return CPP_PATTERN;
         } else if ("Java".equals(alias)) {
             return JAVA_PATTERN;
         } else if ("JS".equals(alias)) {
             return JS_PATTERN;
+        } else if ("NodeJS".equals(alias)) {
+            return NODE_JS_PATTERN;
+        } else if ("CI CD".equals(alias)) {
+            return CI_CD_PATTERN;
         } else if ("SQL".equals(alias)) {
             return SQL_PATTERN;
         } else if ("Vue".equals(alias)) {
@@ -367,6 +459,17 @@ public class SkillEngineService {
             return DL_PATTERN;
         } else if ("DS".equals(alias) || "DS & Algo".equalsIgnoreCase(alias) || "DS/Algo".equalsIgnoreCase(alias)) {
             return DS_PATTERN;
+        } else if (alias.indexOf(' ') >= 0) {
+            String[] parts = alias.split(" +");
+            StringBuilder regex = new StringBuilder("(?<!\\w)");
+            for (int i = 0; i < parts.length; i++) {
+                if (i > 0) {
+                    regex.append("[ \\t]+");
+                }
+                regex.append(Pattern.quote(parts[i]));
+            }
+            regex.append("(?!\\w)");
+            return Pattern.compile(regex.toString(), Pattern.CASE_INSENSITIVE);
         } else {
             return Pattern.compile("(?<!\\w)" + Pattern.quote(alias) + "(?!\\w)", Pattern.CASE_INSENSITIVE);
         }
@@ -442,7 +545,7 @@ public class SkillEngineService {
                 Pattern pattern = patterns.get(i);
                 SkillAliasRule rule = i < rules.size() ? rules.get(i) : null;
                 boolean matched;
-                if (rule != null && ("Visualization".equalsIgnoreCase(rule.alias()) || isDsRule(rule) || isSqlRule(rule))) {
+                if (rule != null && ("Visualization".equalsIgnoreCase(rule.alias()) || isDsRule(rule) || isSqlRule(rule) || isJsRule(rule))) {
                     if (scanLines == null) {
                         scanLines = textToScan.split("\\r?\\n");
                     }
@@ -989,6 +1092,33 @@ public class SkillEngineService {
         return "SQL".equals(rule.alias());
     }
 
+    private boolean isJsRule(SkillAliasRule rule) {
+        return "JS".equals(rule.alias());
+    }
+
+    private boolean isExcludedJsMatch(String text, int matchStart) {
+        int end = matchStart;
+        boolean sawSeparator = false;
+        while (end > 0) {
+            char c = text.charAt(end - 1);
+            if (c == ' ' || c == '\t') {
+                end--;
+                sawSeparator = true;
+            } else {
+                break;
+            }
+        }
+        if (!sawSeparator && end > 0 && text.charAt(end - 1) == '-') {
+            end--;
+            sawSeparator = true;
+        }
+        if (!sawSeparator || end == 0) {
+            return false;
+        }
+        int windowStart = Math.max(0, end - 16);
+        return JS_EXCLUDED_PREFIX_PATTERN.matcher(text.substring(windowStart, end)).find();
+    }
+
     private boolean isExcludedSqlMatch(String text, int matchStart) {
         int end = matchStart;
         while (end > 0) {
@@ -1003,7 +1133,7 @@ public class SkillEngineService {
             return false;
         }
         int windowStart = Math.max(0, end - 16);
-        return POSTGRE_PREFIX_PATTERN.matcher(text.substring(windowStart, end)).find();
+        return SQL_EXCLUDED_PREFIX_PATTERN.matcher(text.substring(windowStart, end)).find();
     }
 
     private boolean isExcludedDsMatch(String text, int matchStart) {
@@ -1031,6 +1161,9 @@ public class SkillEngineService {
                 continue;
             }
             if (rule != null && isSqlRule(rule) && isExcludedSqlMatch(clause, matcher.start())) {
+                continue;
+            }
+            if (rule != null && isJsRule(rule) && isExcludedJsMatch(clause, matcher.start())) {
                 continue;
             }
             if (rule != null
@@ -1403,14 +1536,126 @@ public class SkillEngineService {
         return sb.toString();
     }
 
-    public List<String> detectJobSkills(String jobDescription) {
+    /**
+     * Extracts structured job-description skills grouped into required, preferred, optional, and negated buckets.
+     * Preserves deterministic {@link SkillCatalog#CANONICAL_SKILLS} ordering and ensures a skill positively
+     * required in one clause is never demoted by a preferred/optional/negated mention elsewhere.
+     */
+    public JobDescriptionSkills extractJobDescriptionSkills(String jobDescription) {
         if (jobDescription == null || jobDescription.isBlank()) {
-            return Collections.emptyList();
+            return new JobDescriptionSkills(List.of(), List.of(), List.of(), List.of());
         }
 
-        List<String> jobSkills = new ArrayList<>();
+        Set<String> required = new HashSet<>();
+        Set<String> preferred = new HashSet<>();
+        Set<String> optional = new HashSet<>();
+        Set<String> negated = new HashSet<>();
 
+        JdSectionMode currentMode = JdSectionMode.REQUIRED;
+        for (String rawLine : jobDescription.split("\\r?\\n")) {
+            String line = rawLine.trim();
+            if (line.isEmpty()) {
+                continue;
+            }
+
+            for (String segment : line.split("(?<=[.!?])\\s+")) {
+                String seg = segment.trim();
+                if (seg.isEmpty()) {
+                    continue;
+                }
+
+                // Split inline semicolon-delimited labeled headings (e.g., "Java; Preferred: AWS")
+                for (String part : seg.split(";\\s*")) {
+                    String clause = part.trim();
+                    if (clause.isEmpty()) {
+                        continue;
+                    }
+
+                    Matcher optHeading = JD_OPTIONAL_HEADING_PATTERN.matcher(clause);
+                    if (optHeading.matches()) {
+                        currentMode = JdSectionMode.OPTIONAL;
+                        String body = optHeading.group(1);
+                        if (body != null && !body.isBlank()) {
+                            classifyJdClause(body.trim(), currentMode, required, preferred, optional, negated);
+                        }
+                        continue;
+                    }
+
+                    Matcher prefHeading = JD_PREFERRED_HEADING_PATTERN.matcher(clause);
+                    if (prefHeading.matches()) {
+                        currentMode = JdSectionMode.PREFERRED;
+                        String body = prefHeading.group(1);
+                        if (body != null && !body.isBlank()) {
+                            classifyJdClause(body.trim(), currentMode, required, preferred, optional, negated);
+                        }
+                        continue;
+                    }
+
+                    Matcher reqHeading = JD_REQUIRED_HEADING_PATTERN.matcher(clause);
+                    if (reqHeading.matches()) {
+                        currentMode = JdSectionMode.REQUIRED;
+                        String body = reqHeading.group(1);
+                        if (body != null && !body.isBlank()) {
+                            classifyJdClause(body.trim(), currentMode, required, preferred, optional, negated);
+                        }
+                        continue;
+                    }
+
+                    classifyJdClause(clause, currentMode, required, preferred, optional, negated);
+                }
+            }
+        }
+
+        // Positive required evidence wins over preferred/optional/negated elsewhere in the JD
+        preferred.removeAll(required);
+        optional.removeAll(required);
+        negated.removeAll(required);
+
+        return new JobDescriptionSkills(
+                orderByCanonicalCatalog(required),
+                orderByCanonicalCatalog(preferred),
+                orderByCanonicalCatalog(optional),
+                orderByCanonicalCatalog(negated)
+        );
+    }
+
+    private void classifyJdClause(
+            String clause,
+            JdSectionMode sectionMode,
+            Set<String> required,
+            Set<String> preferred,
+            Set<String> optional,
+            Set<String> negated
+    ) {
+        String[] subClauses = JD_CONTRAST_SPLIT_PATTERN.split(clause);
+        for (String rawSub : subClauses) {
+            String sub = rawSub.trim();
+            if (sub.isEmpty()) {
+                continue;
+            }
+            Set<String> target;
+            if (JD_NEGATED_CLAUSE_PATTERN.matcher(sub).find()) {
+                target = negated;
+            } else if (JD_INLINE_OPTIONAL_PATTERN.matcher(sub).find()) {
+                target = optional;
+            } else if (JD_INLINE_PREFERRED_PATTERN.matcher(sub).find()) {
+                target = preferred;
+            } else {
+                target = switch (sectionMode) {
+                    case OPTIONAL -> optional;
+                    case PREFERRED -> preferred;
+                    case REQUIRED -> required;
+                };
+            }
+            collectJobSkillsFromClause(sub, target);
+        }
+    }
+
+    private void collectJobSkillsFromClause(String clause, Set<String> target) {
         for (String skill : SkillCatalog.CANONICAL_SKILLS) {
+            if (target.contains(skill)) {
+                continue;
+            }
             List<Pattern> patterns = JOB_PATTERNS.get(skill);
             if (patterns == null || patterns.isEmpty()) {
                 continue;
@@ -1420,19 +1665,34 @@ public class SkillEngineService {
                 Pattern pattern = patterns.get(i);
                 SkillAliasRule rule = (rules != null && i < rules.size()) ? rules.get(i) : null;
                 boolean matched;
-                if (rule != null && (isSqlRule(rule) || isDsRule(rule))) {
-                    matched = findQualifyingAliasMatcher(pattern, rule, jobDescription) != null;
+                if (rule != null && (isSqlRule(rule) || isDsRule(rule) || isJsRule(rule))) {
+                    matched = findQualifyingAliasMatcher(pattern, rule, clause) != null;
                 } else {
-                    matched = pattern.matcher(jobDescription).find();
+                    matched = pattern.matcher(clause).find();
                 }
                 if (matched) {
-                    jobSkills.add(skill);
+                    target.add(skill);
                     break;
                 }
             }
         }
+    }
 
-        return jobSkills;
+    private List<String> orderByCanonicalCatalog(Set<String> skills) {
+        if (skills.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> ordered = new ArrayList<>(skills.size());
+        for (String canonical : SkillCatalog.CANONICAL_SKILLS) {
+            if (skills.contains(canonical)) {
+                ordered.add(canonical);
+            }
+        }
+        return ordered;
+    }
+
+    public List<String> detectJobSkills(String jobDescription) {
+        return extractJobDescriptionSkills(jobDescription).requiredSkills();
     }
 
     public List<String> calculateMatchedSkills(List<String> jobSkills, List<String> detectedSkills) {
