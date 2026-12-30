@@ -115,7 +115,7 @@ public class UploadService {
         );
         ResumeImprovementDto resumeImprovement = resumeImprovementService.calculateResumeImprovement(top3Recent);
 
-        String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "";
+        String originalFilename = PdfExtractorService.sanitizeFilename(file.getOriginalFilename());
         AnalysisResponseDto response = analysisAssemblyService.assembleAnalysis(
                 originalFilename,
                 resumeText,

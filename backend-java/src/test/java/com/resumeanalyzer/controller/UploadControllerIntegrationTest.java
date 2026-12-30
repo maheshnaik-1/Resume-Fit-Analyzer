@@ -12,6 +12,8 @@ import com.resumeanalyzer.security.JwtTokenService;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.AfterEach;
@@ -23,10 +25,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -549,5 +553,79 @@ public class UploadControllerIntegrationTest {
                         .param("role", "Java Developer")
                         .param("includeEvidence", "true"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("16. Phase 3.13 robustness: password-protected PDF, path-traversal filename, malformed multipart, and unsupported content type")
+    void testUploadRobustnessAndSecurityGuards() throws Exception {
+        String header = authHeaderFor("candidate@example.com");
+
+        // 1. Password-protected PDF -> 400 with safe message (no stack trace / internal path)
+        byte[] encryptedBytes;
+        try (PDDocument document = new PDDocument()) {
+            PDPage page = new PDPage();
+            document.addPage(page);
+            try (PDPageContentStream stream = new PDPageContentStream(document, page)) {
+                stream.beginText();
+                stream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 11);
+                stream.newLineAtOffset(50, 700);
+                stream.showText("Protected PDF resume text content.");
+                stream.endText();
+            }
+            StandardProtectionPolicy policy = new StandardProtectionPolicy("owner", "user", new AccessPermission());
+            policy.setEncryptionKeyLength(128);
+            document.protect(policy);
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            document.save(baos);
+            encryptedBytes = baos.toByteArray();
+        }
+        MockMultipartFile encryptedFile = new MockMultipartFile("file", "locked.pdf", "application/pdf", encryptedBytes);
+        MvcResult encRes = mockMvc.perform(multipart("/upload")
+                        .file(encryptedFile)
+                        .header(HttpHeaders.AUTHORIZATION, header)
+                        .param("company", "Google")
+                        .param("role", "Java Developer"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Unable to parse the PDF file. The file may be corrupted, encrypted, or password-protected."))
+                .andReturn();
+        assertFalse(encRes.getResponse().getContentAsString().contains("Exception"));
+
+        // 2. Path traversal filename is sanitized in response and SQLite result_json
+        byte[] validPdf = createSamplePdf("Experienced Java Developer with Spring Boot and Docker.");
+        MockMultipartFile traversalFile = new MockMultipartFile("file", "../../secret/my_resume.pdf", "application/pdf", validPdf);
+        MvcResult traversalRes = mockMvc.perform(multipart("/upload")
+                        .file(traversalFile)
+                        .header(HttpHeaders.AUTHORIZATION, header)
+                        .param("company", "Google")
+                        .param("role", "Java Developer"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.filename").value("my_resume.pdf"))
+                .andReturn();
+        assertFalse(traversalRes.getResponse().getContentAsString().contains(".."));
+        List<ResumeHistory> saved = resumeHistoryRepository.findByEmail("candidate@example.com");
+        assertEquals(1, saved.size());
+        assertFalse(saved.get(0).getResultJson().contains(".."));
+
+        // 3. Unsupported Content-Type -> 415 Unsupported Media Type (never 500)
+        mockMvc.perform(MockMvcRequestBuilders.post("/upload")
+                        .header(HttpHeaders.AUTHORIZATION, header)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnsupportedMediaType());
+
+        // 4. Malformed multipart request body -> 400 Bad Request (never 500)
+        mockMvc.perform(MockMvcRequestBuilders.post("/upload")
+                        .header(HttpHeaders.AUTHORIZATION, header)
+                        .contentType(MediaType.parseMediaType("multipart/form-data; boundary=broken"))
+                        .content("not-a-valid-multipart-payload"))
+                .andExpect(status().isBadRequest());
+
+        // 5. Missing file part -> 400 Bad Request
+        mockMvc.perform(multipart("/upload")
+                        .header(HttpHeaders.AUTHORIZATION, header)
+                        .param("company", "Google")
+                        .param("role", "Java Developer"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("The uploaded file is empty. Please upload a valid resume PDF."));
     }
 }

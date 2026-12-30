@@ -28,22 +28,23 @@ The application will be deployed after completing the production version.
 
 # ✨ Features
 
-- 📄 Upload Resume (PDF)
-- 🎯 ATS Score Calculation
-- 🏢 Company Selection
-- 💼 Role Selection
+- 📄 Upload Resume (PDF, text-based only — max 5 MB, max 50 pages; scanned/image-only PDFs without an embedded text layer are not supported, no OCR)
+- 🎯 ATS Score Calculation (Option B: `matched required job skills / total required job skills × 100`)
+- 🏢 Company Selection & 💼 Role Selection (18 roles)
 - 🎯 Top Career Role Matching
-- 📊 Interactive Dashboard
-- 📈 Skill Detection
-- 🎓 Education Detection
-- 📜 Certification Detection
+- 📊 Interactive Dashboard & Analytics
+- 📈 Deterministic Skill Detection & Alias Normalization (76 canonical skills, 72 aliases)
+- 🔍 Optional Sanitized Skill Evidence Summaries (opt-in, transient, never persisted)
+- 📋 Job Requirement Intelligence (experience, education, and certification matching)
+- 🎓 Education & 📜 Certification Detection
 - 💼 Project Detection
-- 📑 Resume Health Report
-- 💡 Resume Improvement Suggestions
+- 📑 Resume Health Report & 💡 Resume Improvement Suggestions
 - 📊 ATS Score Breakdown
 - 📄 Download PDF Report
-- 🕒 Resume Analysis History
-- 🔐 Login & Signup UI
+- 🕒 Resume Analysis History, Side-by-Side Comparison & CSV Export
+- 🔔 Notification Management (pagination, read state, direct analysis links, delete/clear)
+- 🔐 JWT Authentication with HttpOnly Refresh Cookies & Profile/Account Management
+- 🧩 Optional Browser-Side AI Foundation (disabled by default; zero paid AI APIs)
 
 ---
 
@@ -59,13 +60,15 @@ The application will be deployed after completing the production version.
 ## Backend
 • Java 21
 • Spring Boot 3.3.5
+• Spring Security (JWT access tokens + HttpOnly refresh cookies)
 • Spring Data JPA / Hibernate
-• Apache PDFBox (PDF parsing)
+• Apache PDFBox 3.x (in-memory PDF text extraction; no OCR)
 • Jackson (JSON processing)
-• BCrypt (Password encryption)
+• BCrypt (Password hashing)
 
-## Role Matching Engine
-• Deterministic Skill-Overlap Scoring
+## Analysis & Matching Engine
+• Deterministic Skill-Overlap Scoring (Option B)
+• Deterministic Skill Evidence Validation & Requirement Intelligence (no paid AI APIs or server-side ML models)
 
 ## Database
 • SQLite
@@ -207,46 +210,52 @@ This project is under active development.
 
 ### Currently Implemented
 
-✔ Resume Upload
+✔ Resume Upload & Validation (text-based PDFs up to 5 MB / 50 pages; no OCR)
 
-✔ ATS Score
+✔ ATS Score Calculation (Option B)
 
-✔ Resume Parsing
+✔ Deterministic Skill Extraction, Evidence Validation & Alias Normalization
 
-✔ Skill Detection
+✔ JD Requirement Intelligence (experience, education & certifications)
 
-✔ Role Matching
+✔ Role Matching (18 roles)
 
-✔ Analytics Dashboard
+✔ JWT Authentication (HttpOnly refresh cookies) & User Profile Management
+
+✔ Analytics Dashboard, History Comparison & CSV Export
+
+✔ Notification Management & Saved-Analysis Navigation
+
+✔ Optional Browser-Side AI Foundation (disabled by default)
 
 ### Planned
 
-• AI Resume Suggestions
-
 • Resume Builder
 
-• Cloud Deployment
+• Docker & Cloud Deployment
+
+• Recruiter Dashboard
 
 ---
 
 # 🎯 Future Roadmap
 
-- ✅ Resume Upload
-- ✅ ATS Score
-- ✅ Skill Detection
+- ✅ Resume Upload & PDF Validation
+- ✅ ATS Score (Option B)
+- ✅ Deterministic Skill & Requirement Matching
 - ✅ Role Matching
-- ✅ Dashboard
+- ✅ Analytics Dashboard
+- ✅ JWT Authentication & Profile Management
+- ✅ Resume Analysis Comparison
 
 ### Upcoming Features
 
-- 🤖 AI Resume Suggestions
-- ✍ AI Cover Letter Generator
+- 🤖 Optional Browser-Side AI Enhancements
+- ✍ Cover Letter Generator
 - 📄 Resume Builder
 - 🐳 Docker Support
 - ☁ Cloud Deployment
-- 🔐 JWT Authentication
 - 👨‍💼 Recruiter Dashboard
-- 📈 Resume Version Comparison
 
 ---
 

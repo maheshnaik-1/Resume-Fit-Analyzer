@@ -5,15 +5,21 @@ import com.resumeanalyzer.exception.PdfParsingException;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -140,5 +146,112 @@ public class PdfExtractorServiceTest {
         String extracted = extractorService.extractText(file);
         assertTrue(extracted.contains("Senior Java Architect"));
         assertTrue(extracted.contains("Education: B.Tech"));
+    }
+
+    @Test
+    @DisplayName("10. Password-protected / encrypted PDF throws PdfParsingException")
+    void testEncryptedPdfRejected() throws IOException {
+        byte[] encryptedBytes;
+        try (PDDocument document = new PDDocument()) {
+            PDPage page = new PDPage();
+            document.addPage(page);
+            try (PDPageContentStream stream = new PDPageContentStream(document, page)) {
+                stream.beginText();
+                stream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                stream.newLineAtOffset(50, 700);
+                stream.showText("Confidential resume content for encryption test.");
+                stream.endText();
+            }
+            AccessPermission permission = new AccessPermission();
+            StandardProtectionPolicy policy = new StandardProtectionPolicy("ownerSecret", "userSecret", permission);
+            policy.setEncryptionKeyLength(128);
+            document.protect(policy);
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            document.save(baos);
+            encryptedBytes = baos.toByteArray();
+        }
+
+        MockMultipartFile file = new MockMultipartFile("file", "protected.pdf", "application/pdf", encryptedBytes);
+        PdfParsingException ex = assertThrows(PdfParsingException.class, () -> extractorService.extractText(file));
+        assertTrue(ex.getMessage().toLowerCase().contains("password-protected"));
+    }
+
+    @Test
+    @DisplayName("11. Blank/scanned image-only PDF without text layer throws InvalidFileException")
+    void testBlankScannedPdfRejected() throws IOException {
+        byte[] blankPdf = createSamplePdf("", "");
+        MockMultipartFile file = new MockMultipartFile("file", "scanned.pdf", "application/pdf", blankPdf);
+        InvalidFileException ex = assertThrows(InvalidFileException.class, () -> extractorService.extractText(file));
+        assertTrue(ex.getMessage().contains("Scanned or image-only"));
+    }
+
+    @Test
+    @DisplayName("12. Oversized MultipartFile is rejected before calling getBytes()")
+    void testOversizedMultipartRejectedBeforeReadingBytes() {
+        MultipartFile oversizedSpy = new MultipartFile() {
+            @Override public String getName() { return "file"; }
+            @Override public String getOriginalFilename() { return "huge.pdf"; }
+            @Override public String getContentType() { return "application/pdf"; }
+            @Override public boolean isEmpty() { return false; }
+            @Override public long getSize() { return PdfExtractorService.MAX_FILE_SIZE + 1024L; }
+            @Override public byte[] getBytes() { throw new AssertionError("getBytes() must not be called for oversized uploads"); }
+            @Override public InputStream getInputStream() { return new ByteArrayInputStream(new byte[0]); }
+            @Override public void transferTo(File dest) { throw new UnsupportedOperationException(); }
+        };
+
+        InvalidFileException ex = assertThrows(InvalidFileException.class, () -> extractorService.extractText(oversizedSpy));
+        assertEquals("File size exceeds the 5 MB limit. Please upload a smaller PDF.", ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("13. Filename sanitization strips traversal paths, backslashes, control chars, and caps length")
+    void testFilenameSanitization() {
+        assertEquals("resume.pdf", PdfExtractorService.sanitizeFilename("../../secret/resume.pdf"));
+        assertEquals("resume.pdf", PdfExtractorService.sanitizeFilename("C:\\Users\\Alice\\Desktop\\resume.pdf"));
+        assertEquals("evil.pdf.txt", PdfExtractorService.sanitizeFilename("evil.pdf\u0000.txt"));
+        assertEquals("resume.pdf", PdfExtractorService.sanitizeFilename("re\r\nsume.pdf".replace("\r\n", "")));
+        assertEquals("", PdfExtractorService.sanitizeFilename(".."));
+        assertEquals("", PdfExtractorService.sanitizeFilename(null));
+
+        String longName = "a".repeat(300) + ".pdf";
+        String sanitized = PdfExtractorService.sanitizeFilename(longName);
+        assertEquals(PdfExtractorService.MAX_FILENAME_LENGTH, sanitized.length());
+        assertTrue(sanitized.endsWith(".pdf"));
+    }
+
+    @Test
+    @DisplayName("14. PDF exceeding MAX_PAGES is rejected cleanly")
+    void testExcessivePageCountRejected() throws IOException {
+        byte[] tooManyPages;
+        try (PDDocument document = new PDDocument()) {
+            for (int i = 0; i < PdfExtractorService.MAX_PAGES + 1; i++) {
+                document.addPage(new PDPage());
+            }
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            document.save(baos);
+            tooManyPages = baos.toByteArray();
+        }
+        MockMultipartFile file = new MockMultipartFile("file", "manypages.pdf", "application/pdf", tooManyPages);
+        InvalidFileException ex = assertThrows(InvalidFileException.class, () -> extractorService.extractText(file));
+        assertTrue(ex.getMessage().contains(String.valueOf(PdfExtractorService.MAX_PAGES)));
+    }
+
+    @Test
+    @DisplayName("15. Large valid 10-page resume PDF extracts cleanly and promptly")
+    void testLargeValidMultiPagePdfPerformance() throws IOException {
+        String[] pages = new String[10];
+        for (int i = 0; i < pages.length; i++) {
+            pages[i] = "Page " + (i + 1) + ": Senior Java Backend Engineer with Spring Boot, PostgreSQL, Docker, Kubernetes, and AWS experience.";
+        }
+        byte[] largeValidPdf = createSamplePdf(pages);
+        MockMultipartFile file = new MockMultipartFile("file", "long_resume.pdf", "application/pdf", largeValidPdf);
+
+        long startMs = System.nanoTime() / 1_000_000L;
+        String extracted = extractorService.extractText(file);
+        long elapsedMs = (System.nanoTime() / 1_000_000L) - startMs;
+
+        assertTrue(extracted.contains("Page 1:"));
+        assertTrue(extracted.contains("Page 10:"));
+        assertTrue(elapsedMs < 5000L, "10-page PDF extraction took unexpectedly long: " + elapsedMs + " ms");
     }
 }

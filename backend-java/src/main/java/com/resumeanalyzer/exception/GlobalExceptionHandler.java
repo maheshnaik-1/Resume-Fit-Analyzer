@@ -11,6 +11,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -106,11 +108,28 @@ public class GlobalExceptionHandler {
                 .body(new ErrorDetailResponse("File size exceeds the 5 MB limit. Please upload a smaller PDF."));
     }
 
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ErrorDetailResponse> handleMultipartException(MultipartException ex) {
+        logger.warn("Malformed multipart request: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ErrorDetailResponse("Invalid or malformed upload request. Please upload a valid PDF file."));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorDetailResponse> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex) {
+        logger.warn("Unsupported media type: {}", ex.getContentType());
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .body(new ErrorDetailResponse("Unsupported content type. Please use the expected request format."));
+    }
+
     @ExceptionHandler(MissingServletRequestPartException.class)
     public ResponseEntity<ErrorDetailResponse> handleMissingPart(MissingServletRequestPartException ex) {
-        logger.warn("Missing servlet request part: {}", ex.getMessage());
+        logger.warn("Missing servlet request part: {}", ex.getRequestPartName());
+        String message = "file".equals(ex.getRequestPartName())
+                ? "The uploaded file is empty. Please upload a valid resume PDF."
+                : "Missing required upload field '" + ex.getRequestPartName() + "'.";
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorDetailResponse("The uploaded file is empty. Please upload a valid resume PDF."));
+                .body(new ErrorDetailResponse(message));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

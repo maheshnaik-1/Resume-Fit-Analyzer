@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { apiFetch } from "../utils/api";
-import { buildUploadFormData } from "../utils/uploadRequest";
+import { buildUploadFormData, validateUploadSelection } from "../utils/uploadRequest";
 import { useToast } from "../context/ToastContext";
 
 function useResumeAnalysis({
@@ -22,20 +22,24 @@ function useResumeAnalysis({
     const [loadingStep, setLoadingStep] = useState("");
     const [result, setResult] = useState(initialResult);
     const [successMessage, setSuccessMessage] = useState("");
+    const inFlightRef = useRef(false);
+
+    const clearStaleResult = () => {
+        setResult(null);
+        if (setIsHistoryPreview) {
+            setIsHistoryPreview(false);
+        }
+    };
 
     const analyzeResume = async () => {
-        if (!file) {
-            toast.warning("Please upload a resume PDF.");
+        // Synchronous guard prevents duplicate concurrent uploads before React re-renders.
+        if (inFlightRef.current || loading) {
             return;
         }
 
-        if (!company) {
-            toast.warning("Please select a company.");
-            return;
-        }
-
-        if (!role) {
-            toast.warning("Please select a role.");
+        const validation = validateUploadSelection({ file, company, role });
+        if (!validation.ok) {
+            toast.warning(validation.message);
             return;
         }
 
@@ -47,8 +51,11 @@ function useResumeAnalysis({
             includeEvidence,
         });
 
+        inFlightRef.current = true;
+
         try {
             setLoading(true);
+            setSuccessMessage("");
 
             setLoadingStep("📤 Uploading Resume...");
             await new Promise((resolve) => setTimeout(resolve, 300));
@@ -73,9 +80,8 @@ function useResumeAnalysis({
             const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
+                clearStaleResult();
                 toast.error(data.detail || data.message || "Failed to analyze resume.");
-                setLoading(false);
-                setLoadingStep("");
                 return;
             }
 
@@ -90,8 +96,6 @@ function useResumeAnalysis({
             await fetchNotifications();
 
             toast.success("Resume analyzed successfully.");
-            setLoading(false);
-            setLoadingStep("");
             setFile(null);
 
             if (fileInputRef.current) {
@@ -99,7 +103,10 @@ function useResumeAnalysis({
             }
         } catch (error) {
             console.error(error);
+            clearStaleResult();
             toast.error("Backend connection failed. Please try again.");
+        } finally {
+            inFlightRef.current = false;
             setLoading(false);
             setLoadingStep("");
         }
