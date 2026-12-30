@@ -61,7 +61,7 @@ class Phase310RequirementIntegrationTest {
                 + "- CKA certification.";
 
         String strongResume = "SKILLS\nJava, SQL\n\n"
-                + "EXPERIENCE\nSoftware Engineer | Acme | Jan 2022 - Dec 2025\n\n"
+                + "EXPERIENCE\nJava Software Engineer | Acme | Jan 2022 - Dec 2025\n\n"
                 + "EDUCATION\nB.Tech in Computer Science (2017 - 2021)\n\n"
                 + "CERTIFICATIONS\n- AWS Certified Solutions Architect";
 

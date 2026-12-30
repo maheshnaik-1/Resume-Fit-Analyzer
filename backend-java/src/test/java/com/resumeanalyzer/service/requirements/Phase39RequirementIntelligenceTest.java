@@ -147,7 +147,7 @@ class Phase39RequirementIntelligenceTest {
         );
         assertEquals(2, colonCerts.certificationRequirements().size(),
                 "Expected 2 vendor certifications, got: " + colonCerts.certificationRequirements());
-        assertEquals("microsoft certified azure administrator associate", colonCerts.certificationRequirements().get(0).normalizedKey());
+        assertEquals("az 104 azure administrator associate", colonCerts.certificationRequirements().get(0).normalizedKey());
         assertEquals(RequirementLevel.MANDATORY, colonCerts.certificationRequirements().get(0).level());
         assertEquals("google cloud professional cloud architect", colonCerts.certificationRequirements().get(1).normalizedKey());
         assertEquals(RequirementLevel.PREFERRED, colonCerts.certificationRequirements().get(1).level());

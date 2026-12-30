@@ -723,11 +723,7 @@ public class JobRequirementIntelligenceService {
             String sourceClause,
             Map<String, CertificationRequirement> out
     ) {
-        String normalizedKey = displayName.toLowerCase(Locale.ROOT)
-                .replace(":", " ")
-                .replaceAll("\\s+(?:certifications?|certificates?|credentials?|licen[cs]es?)$", "")
-                .replaceAll("\\s+", " ")
-                .trim();
+        String normalizedKey = normalizeCertCanonicalKey(displayName);
         if (normalizedKey.isEmpty()) {
             return;
         }
@@ -750,24 +746,169 @@ public class JobRequirementIntelligenceService {
     // Resume Evidence Extraction & Comparison
     // ==========================================
 
+    // Carefully justified symmetric degree equivalences (never treating unrelated degrees as equivalent)
+    private static final Map<String, Set<String>> EQUIVALENT_DEGREES = Map.of(
+            "B.Tech", Set.of("B.E."),
+            "B.E.", Set.of("B.Tech"),
+            "M.Tech", Set.of("M.E."),
+            "M.E.", Set.of("M.Tech"),
+            "B.S.", Set.of("B.Sc"),
+            "B.Sc", Set.of("B.S."),
+            "M.S.", Set.of("M.Sc"),
+            "M.Sc", Set.of("M.S.")
+    );
+
+    // Intrinsically computing/engineering degrees (always treated as related to tech degree requirements)
+    private static final Set<String> ALWAYS_RELATED_TECH_DEGREES = Set.of(
+            "B.Tech", "B.E.", "BCA", "M.Tech", "M.E.", "MCA"
+    );
+
+    // Broad science/doctorate degrees treated as related ONLY when paired with a computing/STEM field in EDUCATION_FIELD_PATTERNS
+    private static final Set<String> FIELD_GATED_RELATED_DEGREES = Set.of(
+            "B.Sc", "B.S.", "M.Sc", "M.S.", "Ph.D."
+    );
+
+    // All technical degrees that trigger related-degree comparison logic when requested
+    private static final Set<String> RELATED_TECH_DEGREES = Set.of(
+            "B.Tech", "B.E.", "B.Sc", "B.S.", "BCA", "M.Tech", "M.E.", "M.Sc", "M.S.", "MCA", "Ph.D."
+    );
+
+    // General non-technology experience domains that may validly compare against overall full-time experience years
+    private static final Set<String> GENERAL_EXPERIENCE_DOMAINS = Set.of(
+            "software", "backend", "frontend", "full-stack", "fullstack", "web", "mobile",
+            "cloud", "data", "devops", "system", "systems", "application", "applications",
+            "enterprise", "it", "tech", "technology", "technical", "product", "platform"
+    );
+
+    // Normalized certification alias lookup mapping vendor naming variations & exam codes to canonical keys
+    private static final Map<String, String> CERT_ALIAS_TO_CANONICAL = buildCertAliasMap();
+
+    private static Map<String, String> buildCertAliasMap() {
+        Map<String, String> map = new LinkedHashMap<>();
+        registerCertAliases(map, "aws certified solutions architect",
+                "aws certified solutions architect", "aws certified solutions architect associate",
+                "aws solutions architect associate", "aws saa", "saa c02", "saa c03");
+        registerCertAliases(map, "aws certified cloud practitioner",
+                "aws certified cloud practitioner", "aws cloud practitioner", "clf c01", "clf c02");
+        registerCertAliases(map, "aws certified developer",
+                "aws certified developer", "aws certified developer associate",
+                "aws developer associate", "dva c02");
+        registerCertAliases(map, "az 900 azure fundamentals",
+                "az 900", "azure fundamentals", "microsoft certified azure fundamentals",
+                "az 900 azure fundamentals");
+        registerCertAliases(map, "az 104 azure administrator associate",
+                "az 104", "azure administrator associate",
+                "microsoft certified azure administrator associate", "az 104 azure administrator associate");
+        registerCertAliases(map, "az 204 azure developer associate",
+                "az 204", "azure developer associate",
+                "microsoft certified azure developer associate", "az 204 azure developer associate");
+        registerCertAliases(map, "cka", "cka", "certified kubernetes administrator");
+        registerCertAliases(map, "ckad", "ckad", "certified kubernetes application developer");
+        registerCertAliases(map, "cks", "cks", "certified kubernetes security specialist");
+        registerCertAliases(map, "google cloud professional cloud architect",
+                "google cloud professional cloud architect", "gcp pca",
+                "google cloud certified professional cloud architect");
+        registerCertAliases(map, "pmp", "pmp", "project management professional");
+        registerCertAliases(map, "cissp", "cissp", "certified information systems security professional");
+        registerCertAliases(map, "rhcsa", "rhcsa", "red hat certified system administrator");
+        return map;
+    }
+
+    private static void registerCertAliases(Map<String, String> map, String canonical, String... aliases) {
+        for (String alias : aliases) {
+            map.put(alias, canonical);
+        }
+    }
+
+    // Domain alias normalization for technology-specific experience matching
+    private static final Map<String, String> TECH_DOMAIN_ALIASES = Map.ofEntries(
+            Map.entry("postgres", "postgresql"),
+            Map.entry("postgre sql", "postgresql"),
+            Map.entry("postgresql", "postgresql"),
+            Map.entry("js", "javascript"),
+            Map.entry("javascript", "javascript"),
+            Map.entry("ts", "typescript"),
+            Map.entry("typescript", "typescript"),
+            Map.entry("k8s", "kubernetes"),
+            Map.entry("kubernetes", "kubernetes"),
+            Map.entry("google cloud", "gcp"),
+            Map.entry("google cloud platform", "gcp"),
+            Map.entry("gcp", "gcp"),
+            Map.entry("amazon web services", "aws"),
+            Map.entry("aws", "aws"),
+            Map.entry("microsoft azure", "azure"),
+            Map.entry("azure", "azure"),
+            Map.entry("spring", "spring boot"),
+            Map.entry("spring boot", "spring boot"),
+            Map.entry("reactjs", "react"),
+            Map.entry("react.js", "react"),
+            Map.entry("react", "react"),
+            Map.entry("nodejs", "node.js"),
+            Map.entry("node.js", "node.js"),
+            Map.entry("java", "java"),
+            Map.entry("python", "python"),
+            Map.entry("sql", "sql"),
+            Map.entry("mysql", "mysql"),
+            Map.entry("mongodb", "mongodb"),
+            Map.entry("docker", "docker"),
+            Map.entry("c++", "c++")
+    );
+
+    private static final Pattern RESUME_DOMAIN_EXPLICIT_YEARS_PATTERN = Pattern.compile(
+            "(?i)(?<![\\d.])(\\d{1,2}(?:\\.\\d)?)\\s*\\+?\\s*(?:years?|yrs?)\\s+(?:of\\s+)?(?:(?:hands[- ]on|relevant|professional|industry)\\s+)?(?:experience\\s+(?:in|with|using)\\s+|(?:in|with)\\s+)?([A-Za-z][A-Za-z0-9+#.]*(?:\\s+(?:Boot|Cloud|Web\\s+Services))?)(?=\\s+(?:experience|exp\\.?|development|engineering|services?|applications?|apps?|systems?|apis?|and|or|with|in)\\b|\\s*(?:[,.;:!?)]|$))"
+    );
+
+    private static final Pattern RESUME_TECH_STACK_LINE_PATTERN = Pattern.compile(
+            "(?i)^(?:[-*•·▪●■□○∙–—\\s]*)(?:tech(?:\\s+stack)?|technologies|primary\\s+stack|stack)\\s*[:\\-–—]\\s*(.+)$"
+    );
+
+    private static final Pattern RESUME_ROLE_HEADER_SPLIT_PATTERN = Pattern.compile(
+            "\\s*[|–—]\\s*"
+    );
+
+    // Carefully justified symmetric domain mapping for experience matching
+    private static String normalizeTechDomain(String rawDomain) {
+        if (rawDomain == null || rawDomain.isBlank()) {
+            return null;
+        }
+        String norm = rawDomain.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
+        return TECH_DOMAIN_ALIASES.getOrDefault(norm, norm);
+    }
+
+    private static String normalizeCertCanonicalKey(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "";
+        }
+        String norm = raw.toLowerCase(Locale.ROOT)
+                .replaceAll("[:\\-–—]+", " ")
+                .replaceAll("\\s+(?:certifications?|certificates?|credentials?|licen[cs]es?)$", "")
+                .replaceAll("\\s+", " ")
+                .trim();
+        return CERT_ALIAS_TO_CANONICAL.getOrDefault(norm, norm);
+    }
+
     private record DateInterval(YearMonth start, YearMonth end) {
     }
 
     private record ResumeExperienceEvidence(
             Double explicitYears,
             Integer computedFullTimeMonths,
+            Map<String, Double> explicitDomainYears,
+            Map<String, Integer> computedDomainMonths,
+            Set<String> mentionedDomainsInExp,
             boolean hasInternshipOnly,
             boolean hasFresherCue,
             List<String> references
     ) {
         static ResumeExperienceEvidence empty() {
-            return new ResumeExperienceEvidence(null, null, false, false, List.of());
+            return new ResumeExperienceEvidence(null, null, Map.of(), Map.of(), Set.of(), false, false, List.of());
         }
     }
 
     private ResumeExperienceEvidence extractResumeExperience(String fullText, Map<String, String> sections) {
         List<String> refs = new ArrayList<>();
         Double explicitYears = null;
+        Map<String, Double> explicitDomainYears = new LinkedHashMap<>();
 
         // Check explicit "X+ years of experience" ONLY in SUMMARY, HEADER, and EXPERIENCE (never EDUCATION/PROJECTS)
         for (String secKey : List.of(
@@ -794,31 +935,65 @@ public class JobRequirementIntelligenceService {
                         }
                     }
                 }
+                // Explicit technology-specific claims e.g. "3 years of Java experience", "4+ years experience in Python"
+                Matcher dm = RESUME_DOMAIN_EXPLICIT_YEARS_PATTERN.matcher(line);
+                while (dm.find()) {
+                    double yrs = Double.parseDouble(dm.group(1));
+                    String candidateDomain = dm.group(2);
+                    if (yrs >= 0 && yrs <= MAX_REASONABLE_YEARS && candidateDomain != null) {
+                        String normDomain = normalizeTechDomain(candidateDomain);
+                        if (normDomain != null && TECH_DOMAIN_ALIASES.containsValue(normDomain)) {
+                            explicitDomainYears.merge(normDomain, yrs, Math::max);
+                        }
+                    }
+                }
             }
         }
 
-        // Parse work-history date intervals strictly from EXPERIENCE section (excluding internship lines)
+        // Parse work-history date intervals strictly from EXPERIENCE section (excluding internship lines).
+        // Technology-specific intervals are attributed ONLY from the role's title or explicit Tech Stack line
+        // so unrelated technologies mentioned in passing bullets never receive the entire employment duration.
         List<DateInterval> fullTimeIntervals = new ArrayList<>();
+        Map<String, List<DateInterval>> domainIntervals = new LinkedHashMap<>();
+        Set<String> mentionedDomainsInExp = new LinkedHashSet<>();
         boolean sawInternship = false;
+
         String expText = sections.get(ResumeSectionParserService.SECTION_EXPERIENCE);
         if (expText != null && !expText.isBlank()) {
             YearMonth now = YearMonth.now(clock);
             String[] lines = expText.split("\\r?\\n");
             boolean currentEntryIsInternship = false;
+            DateInterval currentRoleInterval = null;
+            Set<String> currentRoleTitleDomains = new LinkedHashSet<>();
+
             for (String rawLine : lines) {
                 String line = rawLine.trim();
                 if (line.isEmpty()) {
                     currentEntryIsInternship = false;
+                    currentRoleInterval = null;
+                    currentRoleTitleDomains = new LinkedHashSet<>();
                     continue;
                 }
                 if (RESUME_INTERNSHIP_PATTERN.matcher(line).find()) {
                     sawInternship = true;
                     currentEntryIsInternship = true;
+                    currentRoleInterval = null;
+                    currentRoleTitleDomains = new LinkedHashSet<>();
                     continue;
                 }
-                if (currentEntryIsInternship && RESUME_ROLE_TITLE_PATTERN.matcher(line).find()) {
+                boolean isRoleTitleLine = RESUME_ROLE_TITLE_PATTERN.matcher(line).find()
+                        && !line.startsWith("-") && !line.startsWith("•") && !line.startsWith("*");
+                if (isRoleTitleLine) {
                     currentEntryIsInternship = false;
+                    currentRoleInterval = null;
+                    currentRoleTitleDomains = extractKnownTechDomains(line);
                 }
+
+                // Track any known tech domain mentioned in non-internship lines (for INSUFFICIENT_EVIDENCE messaging)
+                if (!currentEntryIsInternship) {
+                    mentionedDomainsInExp.addAll(extractKnownTechDomains(line));
+                }
+
                 Matcher dm = RESUME_DATE_RANGE_PATTERN.matcher(line);
                 while (dm.find()) {
                     if (currentEntryIsInternship) {
@@ -828,30 +1003,92 @@ public class JobRequirementIntelligenceService {
                     DateInterval interval = parseDateInterval(dm, now);
                     if (interval != null) {
                         fullTimeIntervals.add(interval);
+                        currentRoleInterval = interval;
+                        // Attribute interval to domains explicitly named in the role title/header line
+                        Set<String> headerDomains = extractKnownTechDomains(RESUME_ROLE_HEADER_SPLIT_PATTERN.split(line)[0]);
+                        headerDomains.addAll(currentRoleTitleDomains);
+                        for (String dom : headerDomains) {
+                            domainIntervals.computeIfAbsent(dom, k -> new ArrayList<>()).add(interval);
+                        }
+                    }
+                }
+
+                // Dedicated role "Tech Stack: ..." line associates those technologies with the current role interval
+                if (!currentEntryIsInternship && currentRoleInterval != null) {
+                    Matcher stackMatcher = RESUME_TECH_STACK_LINE_PATTERN.matcher(line);
+                    if (stackMatcher.matches()) {
+                        for (String dom : extractKnownTechDomains(stackMatcher.group(1))) {
+                            domainIntervals.computeIfAbsent(dom, k -> new ArrayList<>()).add(currentRoleInterval);
+                        }
                     }
                 }
             }
         }
 
-        Integer computedMonths = null;
-        if (!fullTimeIntervals.isEmpty()) {
-            List<DateInterval> merged = mergeIntervals(fullTimeIntervals);
-            int totalMonths = 0;
-            for (DateInterval iv : merged) {
-                int months = (iv.end.getYear() - iv.start.getYear()) * 12
-                        + (iv.end.getMonthValue() - iv.start.getMonthValue()) + 1;
-                if (months > 0) {
-                    totalMonths += months;
-                }
-            }
-            if (totalMonths > 0) {
-                computedMonths = totalMonths;
-                refs.add(String.format(Locale.ROOT, "%.1f years full-time history", totalMonths / 12.0));
+        Integer computedMonths = computeMergedMonths(fullTimeIntervals);
+        if (computedMonths != null && computedMonths > 0) {
+            refs.add(String.format(Locale.ROOT, "%.1f years full-time history", computedMonths / 12.0));
+        }
+
+        Map<String, Integer> computedDomainMonths = new LinkedHashMap<>();
+        for (Map.Entry<String, List<DateInterval>> entry : domainIntervals.entrySet()) {
+            Integer months = computeMergedMonths(entry.getValue());
+            if (months != null && months > 0) {
+                computedDomainMonths.put(entry.getKey(), months);
             }
         }
 
         boolean hasFresherCue = RESUME_FRESHER_CUE_PATTERN.matcher(fullText).find();
-        return new ResumeExperienceEvidence(explicitYears, computedMonths, sawInternship && computedMonths == null && explicitYears == null, hasFresherCue, refs);
+        return new ResumeExperienceEvidence(
+                explicitYears,
+                computedMonths,
+                explicitDomainYears,
+                computedDomainMonths,
+                mentionedDomainsInExp,
+                sawInternship && computedMonths == null && explicitYears == null,
+                hasFresherCue,
+                refs
+        );
+    }
+
+    private Integer computeMergedMonths(List<DateInterval> intervals) {
+        if (intervals == null || intervals.isEmpty()) {
+            return null;
+        }
+        List<DateInterval> merged = mergeIntervals(intervals);
+        int totalMonths = 0;
+        for (DateInterval iv : merged) {
+            int months = (iv.end.getYear() - iv.start.getYear()) * 12
+                    + (iv.end.getMonthValue() - iv.start.getMonthValue()) + 1;
+            if (months > 0) {
+                totalMonths += months;
+            }
+        }
+        return totalMonths > 0 ? totalMonths : null;
+    }
+
+    private Set<String> extractKnownTechDomains(String text) {
+        Set<String> found = new LinkedHashSet<>();
+        if (text == null || text.isBlank()) {
+            return found;
+        }
+        for (Map.Entry<String, String> entry : TECH_DOMAIN_ALIASES.entrySet()) {
+            String alias = entry.getKey();
+            // Skip short/ambiguous "spring" when checking titles unless paired with "boot"
+            if ("spring".equals(alias)) {
+                continue;
+            }
+            if (Pattern.compile("(?<!\\w)" + Pattern.quote(alias) + "(?!\\w)", Pattern.CASE_INSENSITIVE)
+                    .matcher(text)
+                    .find()) {
+                // Guard bare "java" against "javascript"
+                if ("java".equals(alias) && !Pattern.compile("(?<!\\w)java(?!\\w)(?!(?i)[\\s/-]+script\\b)", Pattern.CASE_INSENSITIVE).matcher(text).find()) {
+                    continue;
+                }
+                found.add(entry.getValue());
+            }
+        }
+        return found;
     }
 
     private DateInterval parseDateInterval(Matcher dm, YearMonth now) {
@@ -924,12 +1161,78 @@ public class JobRequirementIntelligenceService {
         if (blankResume) {
             return new RequirementComparisonItem(
                     RequirementCategory.EXPERIENCE,
-                    req.normalizedLabel(),
+                    label,
                     req.level(),
                     RequirementMatchStatus.INSUFFICIENT_EVIDENCE,
                     "Resume text is empty; experience requirement could not be verified.",
                     List.of()
             );
+        }
+
+        // Domain-specific experience comparison: NEVER fall back to overall career duration for specific technologies
+        // (known aliases OR unmapped technologies like Rust, Kafka, Go, Terraform).
+        if (req.domain() != null && !req.fresher()) {
+            String normDomain = normalizeTechDomain(req.domain());
+            boolean isGeneralDomain = normDomain != null && GENERAL_EXPERIENCE_DOMAINS.contains(normDomain);
+            if (!isGeneralDomain) {
+                if (normDomain != null && TECH_DOMAIN_ALIASES.containsValue(normDomain)) {
+                    Double domExplicit = evidence.explicitDomainYears.get(normDomain);
+                    Integer domMonths = evidence.computedDomainMonths.get(normDomain);
+                    Double verifiedDomainYears = null;
+                    List<String> domRefs = new ArrayList<>();
+                    if (domExplicit != null) {
+                        verifiedDomainYears = domExplicit;
+                        domRefs.add(String.format(Locale.ROOT, "%.1f years explicit %s experience", domExplicit, req.domain()));
+                    }
+                    if (domMonths != null) {
+                        double fromHistory = domMonths / 12.0;
+                        if (verifiedDomainYears == null || fromHistory > verifiedDomainYears) {
+                            verifiedDomainYears = fromHistory;
+                        }
+                        domRefs.add(String.format(Locale.ROOT, "%.1f years %s role history", fromHistory, req.domain()));
+                    }
+                    if (verifiedDomainYears == null) {
+                        String msg = evidence.mentionedDomainsInExp.contains(normDomain)
+                                ? "Resume mentions " + req.domain() + " in experience, but duration specifically using " + req.domain() + " could not be verified."
+                                : "No verified duration specifically in " + req.domain() + " was found in the resume.";
+                        return new RequirementComparisonItem(
+                                RequirementCategory.EXPERIENCE,
+                                label,
+                                req.level(),
+                                RequirementMatchStatus.INSUFFICIENT_EVIDENCE,
+                                msg,
+                                List.of()
+                        );
+                    }
+                    int minReq = req.minYears() != null ? req.minYears() : 0;
+                    if (verifiedDomainYears + 0.05 >= minReq) {
+                        return new RequirementComparisonItem(
+                                RequirementCategory.EXPERIENCE,
+                                label,
+                                req.level(),
+                                RequirementMatchStatus.SATISFIED,
+                                "Verified " + req.domain() + " experience meets the minimum requirement.",
+                                domRefs
+                        );
+                    }
+                    return new RequirementComparisonItem(
+                            RequirementCategory.EXPERIENCE,
+                            label,
+                            req.level(),
+                            RequirementMatchStatus.MISSING,
+                            "Verified " + req.domain() + " experience is below the required minimum.",
+                            domRefs
+                    );
+                }
+                return new RequirementComparisonItem(
+                        RequirementCategory.EXPERIENCE,
+                        label,
+                        req.level(),
+                        RequirementMatchStatus.INSUFFICIENT_EVIDENCE,
+                        "No verified duration specifically in " + req.domain() + " was found in the resume.",
+                        List.of()
+                );
+            }
         }
 
         Double verifiedYears = null;
@@ -945,7 +1248,7 @@ public class JobRequirementIntelligenceService {
             if (verifiedYears != null && req.maxYears() != null && verifiedYears > req.maxYears() + 0.5) {
                 return new RequirementComparisonItem(
                         RequirementCategory.EXPERIENCE,
-                        req.normalizedLabel(),
+                        label,
                         req.level(),
                         RequirementMatchStatus.INSUFFICIENT_EVIDENCE,
                         "Resume indicates more full-time experience than the specified entry-level range.",
@@ -955,7 +1258,7 @@ public class JobRequirementIntelligenceService {
             if (evidence.hasFresherCue || evidence.hasInternshipOnly || (verifiedYears != null && verifiedYears <= (req.maxYears() != null ? req.maxYears() + 0.5 : 1.0))) {
                 return new RequirementComparisonItem(
                         RequirementCategory.EXPERIENCE,
-                        req.normalizedLabel(),
+                        label,
                         req.level(),
                         RequirementMatchStatus.SATISFIED,
                         "Entry-level / fresher requirement is supported by the resume.",
@@ -964,7 +1267,7 @@ public class JobRequirementIntelligenceService {
             }
             return new RequirementComparisonItem(
                     RequirementCategory.EXPERIENCE,
-                    req.normalizedLabel(),
+                    label,
                     req.level(),
                     RequirementMatchStatus.INSUFFICIENT_EVIDENCE,
                     "No explicit experience timeline or fresher indicator was found in the resume.",
@@ -978,7 +1281,7 @@ public class JobRequirementIntelligenceService {
                     : "No explicit full-time professional experience duration was found in the resume.";
             return new RequirementComparisonItem(
                     RequirementCategory.EXPERIENCE,
-                    req.normalizedLabel(),
+                    label,
                     req.level(),
                     RequirementMatchStatus.INSUFFICIENT_EVIDENCE,
                     message,
@@ -993,7 +1296,7 @@ public class JobRequirementIntelligenceService {
                     : "Resume meets the minimum experience requirement.";
             return new RequirementComparisonItem(
                     RequirementCategory.EXPERIENCE,
-                    req.normalizedLabel(),
+                    label,
                     req.level(),
                     RequirementMatchStatus.SATISFIED,
                     note,
@@ -1003,7 +1306,7 @@ public class JobRequirementIntelligenceService {
 
         return new RequirementComparisonItem(
                 RequirementCategory.EXPERIENCE,
-                req.normalizedLabel(),
+                label,
                 req.level(),
                 RequirementMatchStatus.MISSING,
                 "Verified full-time experience in the resume is below the required minimum.",
@@ -1038,6 +1341,7 @@ public class JobRequirementIntelligenceService {
         }
 
         if (!req.acceptedDegrees().isEmpty()) {
+            // 1. Exact canonical degree match
             for (String degree : req.acceptedDegrees()) {
                 for (String eduRecord : resumeEducation) {
                     if (containsExactDegree(eduRecord, degree)) {
@@ -1049,6 +1353,47 @@ public class JobRequirementIntelligenceService {
                                 "Matching education qualification found in the resume.",
                                 List.of(degree)
                         );
+                    }
+                }
+            }
+            // 2. Carefully justified degree equivalence (e.g., B.E. <-> B.Tech, M.E. <-> M.Tech, B.S. <-> B.Sc)
+            for (String requested : req.acceptedDegrees()) {
+                Set<String> equivalents = EQUIVALENT_DEGREES.getOrDefault(requested, Set.of());
+                for (String eq : equivalents) {
+                    for (String eduRecord : resumeEducation) {
+                        if (containsExactDegree(eduRecord, eq)) {
+                            return new RequirementComparisonItem(
+                                    RequirementCategory.EDUCATION,
+                                    req.normalizedLabel(),
+                                    req.level(),
+                                    RequirementMatchStatus.SATISFIED,
+                                    "Equivalent qualification (" + eq + ") found for requested degree (" + requested + ").",
+                                    List.of(eq)
+                            );
+                        }
+                    }
+                }
+            }
+            // 3. Distinct related technical degree (do NOT mark SATISFIED or pretend unrelated).
+            // Broad science/doctorate degrees (B.Sc, B.S., M.Sc, M.S., Ph.D.) qualify as related ONLY with a computing/STEM field.
+            boolean requestedIsTech = req.acceptedDegrees().stream().anyMatch(RELATED_TECH_DEGREES::contains);
+            if (requestedIsTech) {
+                for (String eduRecord : resumeEducation) {
+                    for (String related : RELATED_TECH_DEGREES) {
+                        if (!containsExactDegree(eduRecord, related)) {
+                            continue;
+                        }
+                        if (ALWAYS_RELATED_TECH_DEGREES.contains(related)
+                                || (FIELD_GATED_RELATED_DEGREES.contains(related) && hasAnyTechnicalField(eduRecord))) {
+                            return new RequirementComparisonItem(
+                                    RequirementCategory.EDUCATION,
+                                    req.normalizedLabel(),
+                                    req.level(),
+                                    RequirementMatchStatus.INSUFFICIENT_EVIDENCE,
+                                    "A related degree (" + related + ") was found, but it is not directly equivalent to the requested qualification.",
+                                    List.of(related)
+                            );
+                        }
                     }
                 }
             }
@@ -1112,6 +1457,18 @@ public class JobRequirementIntelligenceService {
         );
     }
 
+    private boolean hasAnyTechnicalField(String eduRecord) {
+        if (eduRecord == null || eduRecord.isBlank()) {
+            return false;
+        }
+        for (Pattern fieldPattern : EDUCATION_FIELD_PATTERNS.values()) {
+            if (fieldPattern.matcher(eduRecord).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean containsExactDegree(String eduRecord, String degree) {
         return Pattern.compile("(?<!\\w)" + Pattern.quote(degree) + "(?!\\w)", Pattern.CASE_INSENSITIVE)
                 .matcher(eduRecord)
@@ -1148,11 +1505,11 @@ public class JobRequirementIntelligenceService {
         String normReqKey = req.normalizedKey();
         CertEvidenceState bestRawState = null;
 
-        // Inspect CERTIFICATIONS section line-by-line so planned, pursuing, negated, or expired lines never falsely pass
+        // Inspect CERTIFICATIONS section line-by-line (including known aliases) so planned, pursuing, negated, or expired lines never falsely pass
         if (rawCertSection != null && !rawCertSection.isBlank()) {
             for (String rawLine : rawCertSection.split("\\r?\\n")) {
                 String line = rawLine.trim();
-                if (line.isEmpty() || !containsNormalizedToken(line, normReqKey)) {
+                if (line.isEmpty() || !lineMatchesCertCanonical(line, normReqKey)) {
                     continue;
                 }
                 CertEvidenceState lineState = classifyCertLineState(line);
@@ -1298,9 +1655,23 @@ public class JobRequirementIntelligenceService {
         };
     }
 
+    private boolean lineMatchesCertCanonical(String line, String normReqKey) {
+        if (containsNormalizedToken(line, normReqKey)) {
+            return true;
+        }
+        String normLine = line.toLowerCase(Locale.ROOT).replaceAll("[:\\-–—]+", " ").replaceAll("\\s+", " ");
+        for (Map.Entry<String, String> entry : CERT_ALIAS_TO_CANONICAL.entrySet()) {
+            if (entry.getValue().equals(normReqKey)
+                    && Pattern.compile("(?<!\\w)" + Pattern.quote(entry.getKey()) + "(?!\\w)").matcher(normLine).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean containsNormalizedToken(String haystack, String needle) {
         return Pattern.compile("(?<!\\w)" + Pattern.quote(needle) + "(?!\\w)", Pattern.CASE_INSENSITIVE)
-                .matcher(haystack.replace(":", " ").replaceAll("\\s+", " "))
+                .matcher(haystack.replaceAll("[:\\-–—]+", " ").replaceAll("\\s+", " "))
                 .find();
     }
 }
