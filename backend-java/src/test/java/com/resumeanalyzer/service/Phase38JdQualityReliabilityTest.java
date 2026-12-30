@@ -6,6 +6,8 @@ import com.resumeanalyzer.dto.AnalysisResponseDto;
 import com.resumeanalyzer.dto.RoleMatchDto;
 import com.resumeanalyzer.service.SkillEngineService.JobDescriptionSkills;
 import com.resumeanalyzer.service.evidence.SkillEvidenceLedger;
+import com.resumeanalyzer.service.requirements.JobRequirementIntelligenceService;
+import com.resumeanalyzer.service.requirements.JobRequirementProfile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -292,5 +294,56 @@ class Phase38JdQualityReliabilityTest {
         );
         assertEquals(3, topMatches.size());
         assertTrue(topMatches.get(0).getMatchScore() >= topMatches.get(1).getMatchScore());
+    }
+
+    @Test
+    @DisplayName("9. Certification titles do not leak vendor/tech skill tokens into JD skills while standalone skills and cert extraction are preserved")
+    void testCertificationTitlesDoNotLeakIntoJobSkills() {
+        // Certification title alone
+        assertTrue(skillEngineService.detectJobSkills("- AWS Certified Solutions Architect.").isEmpty());
+        assertTrue(skillEngineService.detectJobSkills("Required: AWS Certified Solutions Architect, CKA, PMP.").isEmpty());
+        assertTrue(skillEngineService.detectJobSkills("Required: Microsoft Certified: Azure Administrator Associate.").isEmpty());
+        assertTrue(skillEngineService.detectJobSkills("Required: Google Cloud Professional Cloud Architect.").isEmpty());
+        assertTrue(skillEngineService.extractJobDescriptionSkills("Preferred: AWS Certified Solutions Architect.").preferredSkills().isEmpty());
+
+        // Certification title alongside actual required skills
+        assertEquals(
+                List.of("Java", "Spring Boot", "Docker"),
+                skillEngineService.detectJobSkills("Required: Java, Spring Boot, AWS Certified Solutions Architect, Docker.")
+        );
+        assertEquals(
+                List.of("Python", "Kubernetes"),
+                skillEngineService.detectJobSkills("Required: Python, Kubernetes, AWS Certified Solutions Architect, CKA, PMP.")
+        );
+
+        // Standalone AWS requirement
+        assertEquals(List.of("AWS"), skillEngineService.detectJobSkills("Required: AWS."));
+        assertEquals(List.of("AWS"), skillEngineService.detectJobSkills("Hands-on AWS experience required."));
+        assertEquals(List.of("Docker", "AWS"), skillEngineService.detectJobSkills("Required: AWS, Docker."));
+
+        // AWS certification and standalone AWS requirement together
+        assertEquals(
+                List.of("AWS"),
+                skillEngineService.detectJobSkills("Required: AWS Certified Solutions Architect, AWS.")
+        );
+        assertEquals(
+                List.of("AWS"),
+                skillEngineService.detectJobSkills("Required: AWS Certified Solutions Architect and AWS.")
+        );
+        assertEquals(
+                List.of("AWS"),
+                skillEngineService.detectJobSkills("Required: AWS Certified Solutions Architect. AWS experience required.")
+        );
+
+        // Certification extraction itself (AWS Certified Solutions Architect, CKA, PMP) remains completely intact
+        JobRequirementIntelligenceService reqService = new JobRequirementIntelligenceService();
+        JobRequirementProfile profile = reqService.extractRequirements("Required: AWS Certified Solutions Architect, CKA, PMP.");
+        assertEquals(3, profile.certificationRequirements().size());
+        assertTrue(profile.certificationRequirements().stream()
+                .anyMatch(c -> c.certificationName().equalsIgnoreCase("AWS Certified Solutions Architect")));
+        assertTrue(profile.certificationRequirements().stream()
+                .anyMatch(c -> c.certificationName().equalsIgnoreCase("CKA")));
+        assertTrue(profile.certificationRequirements().stream()
+                .anyMatch(c -> c.certificationName().equalsIgnoreCase("PMP")));
     }
 }

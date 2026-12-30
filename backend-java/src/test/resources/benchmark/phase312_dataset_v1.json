@@ -1,0 +1,354 @@
+{
+  "dataset_version": "1.0.0",
+  "annotation_version": "1.0.0",
+  "fixed_clock_utc": "2026-12-30T00:00:00Z",
+  "description": "Deterministic synthetic validation dataset (20 cases, zero real personal data) evaluating Resume Fit Analyzer V3.0 (Phases 3.2-3.11) without altering production behavior.",
+  "annotation_rules": [
+    "All skills are canonical names from SkillCatalog v1.1.0 (76 canonical skills).",
+    "Expected required JD skills exclude preferred, optional, bonus, and negated requirements.",
+    "Non-skill requirement labels follow JobRequirementIntelligenceService normalized labels.",
+    "Experience dates are evaluated against fixed_clock_utc (2026-12-30T00:00:00Z).",
+    "Ambiguous or unverified evidence is explicitly annotated as INSUFFICIENT_EVIDENCE, never guessed as SATISFIED.",
+    "Known engine limitations (e.g., AWS token inside certification titles, multi-tech summary prose) are kept in ground truth as honest error measurements rather than hidden."
+  ],
+  "cases": [
+    {
+      "id": "BM-01",
+      "title": "Fresher Java Developer",
+      "category": "fresher",
+      "company": "Acme",
+      "role": "Java Developer",
+      "notes": "Entry-level candidate with B.Tech CSE and academic Java/Spring Boot project.",
+      "resume_text": "SUMMARY\nFresher software graduate seeking backend opportunities.\n\nSKILLS\nJava, Spring Boot, MySQL, SQL, Git, OOP\n\nPROJECTS\nStudent Portal\n- Built REST APIs using Spring Boot and MySQL.\n\nEDUCATION\nB.Tech in Computer Science, Example Institute (2022 - 2026)",
+      "job_description": "Required:\n- Java, Spring Boot, MySQL, SQL, Git, OOP, REST API.\n- Fresher or entry-level.\n- B.Tech in Computer Science.",
+      "expected_resume_skills": ["Git", "Java", "MySQL", "OOP", "REST API", "SQL", "Spring Boot"],
+      "expected_required_skills": ["Java", "Spring Boot", "MySQL", "SQL", "Git", "OOP", "REST API"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "Fresher / Entry-level", "level": "MANDATORY", "status": "SATISFIED" },
+        { "category": "EDUCATION", "label": "B.Tech", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-02",
+      "title": "Experienced Java Backend with Degree Equivalence and Cert Alias",
+      "category": "backend_java",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "notes": "B.E. satisfies B.Tech via justified equivalence; SAA-C03 satisfies AWS Certified Solutions Architect.",
+      "resume_text": "SKILLS\nJava, Spring Boot, PostgreSQL, Docker, Git\n\nEXPERIENCE\nJava Backend Engineer | Northwind Corp | Jan 2022 - Dec 2025\n- Built microservices using Spring Boot and PostgreSQL.\n\nEDUCATION\nB.E. in Computer Science, Example University (2017 - 2021)\n\nCERTIFICATIONS\n- SAA-C03 (Issued 2025)",
+      "job_description": "Required:\n- Java, Spring Boot, PostgreSQL, Docker.\n- 3+ years of Java experience.\n- B.Tech in Computer Science.\n- AWS Certified Solutions Architect.\nPreferred:\n- Kubernetes.",
+      "expected_resume_skills": ["Docker", "Git", "Java", "PostgreSQL", "Spring Boot"],
+      "expected_required_skills": ["Java", "Spring Boot", "Docker", "PostgreSQL"],
+      "expected_preferred_skills": ["Kubernetes"],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "3+ years (Java)", "level": "MANDATORY", "status": "SATISFIED" },
+        { "category": "EDUCATION", "label": "B.Tech", "level": "MANDATORY", "status": "SATISFIED" },
+        { "category": "CERTIFICATION", "label": "AWS Certified Solutions Architect", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-03",
+      "title": "Python FastAPI Backend with Aliases",
+      "category": "backend_python",
+      "company": "Acme",
+      "role": "Python Developer",
+      "notes": "Tests Postgres -> PostgreSQL alias and missing FastAPI.",
+      "resume_text": "SKILLS\nPython3, REST APIs, Postgres, Docker, Git\n\nEXPERIENCE\nPython Developer | Contoso Labs | Jan 2023 - Dec 2025\nTech Stack: Python, PostgreSQL, Docker\n\nEDUCATION\nB.Tech in Information Technology (2018 - 2022)",
+      "job_description": "Required:\n- Python, FastAPI, REST API, Postgres, Docker.\n- 2+ years of Python experience.",
+      "expected_resume_skills": ["Docker", "Git", "PostgreSQL", "Python", "REST API"],
+      "expected_required_skills": ["Python", "FastAPI", "REST API", "Docker", "PostgreSQL"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "2+ years (Python)", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 80.0
+    },
+    {
+      "id": "BM-04",
+      "title": "Frontend React and TypeScript with JS Alias Safeguards",
+      "category": "frontend",
+      "company": "Acme",
+      "role": "Frontend Developer",
+      "notes": "Next JS and Vue JS must not falsely produce JavaScript.",
+      "resume_text": "SKILLS\nHTML5, CSS3, React.js, Type Script, Next JS, Vue JS, Git\n\nEXPERIENCE\nReact Developer | Fabrikam UI | Jan 2024 - Dec 2025",
+      "job_description": "Required:\n- HTML, CSS, React, Type Script, NextJS, VueJS, Git.\n- 2+ years of React experience.",
+      "expected_resume_skills": ["CSS", "Git", "HTML", "Next.js", "React", "TypeScript", "Vue.js"],
+      "expected_required_skills": ["HTML", "CSS", "React", "Git", "TypeScript", "Next.js", "Vue.js"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "2+ years (React)", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-05",
+      "title": "Cloud Engineer with GCP and AZ-104 Alias",
+      "category": "cloud",
+      "company": "Acme",
+      "role": "Cloud Engineer",
+      "notes": "Google Cloud Platform -> GCP, K8s -> Kubernetes, Microsoft Certified: Azure Administrator Associate -> AZ-104.",
+      "resume_text": "SKILLS\nAWS, Azure, Google Cloud Platform, Docker, K8s, Linux\n\nEXPERIENCE\nCloud Engineer | Tailspin Cloud | Jan 2022 - Dec 2025\nTech Stack: AWS, Azure, GCP, Kubernetes\n\nCERTIFICATIONS\n- Microsoft Certified: Azure Administrator Associate (Issued 2024)",
+      "job_description": "Required:\n- AWS, Azure, Google Cloud, Docker, K8s, Linux.\n- AZ-104 certification.",
+      "expected_resume_skills": ["AWS", "Azure", "Docker", "GCP", "Kubernetes", "Linux"],
+      "expected_required_skills": ["Docker", "Kubernetes", "AWS", "Azure", "GCP", "Linux"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [
+        { "category": "CERTIFICATION", "label": "AZ-104", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-06",
+      "title": "DevOps Engineer with CI-CD and CKA Alias",
+      "category": "devops",
+      "company": "Acme",
+      "role": "DevOps Engineer",
+      "notes": "Tests CI-CD punctuation alias and CKA <-> Certified Kubernetes Administrator.",
+      "resume_text": "SKILLS\nDocker, K8s, CI-CD, Linux, AWS, Git\n\nCERTIFICATIONS\n- Certified Kubernetes Administrator (2025)",
+      "job_description": "Required:\n- Docker, Kubernetes, CI-CD, Linux, AWS, Git.\n- CKA certification.",
+      "expected_resume_skills": ["AWS", "CI/CD", "Docker", "Git", "Kubernetes", "Linux"],
+      "expected_required_skills": ["Git", "Docker", "Kubernetes", "CI/CD", "AWS", "Linux"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [
+        { "category": "CERTIFICATION", "label": "CKA", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-07",
+      "title": "Data Analyst with Excel and Power BI",
+      "category": "data",
+      "company": "Acme",
+      "role": "Data Analyst",
+      "notes": "Tests B.Sc matching B.Sc/B.S. and lowercase excel skills.",
+      "resume_text": "SKILLS\nPython, SQL, Excel, Pandas, Statistics, PowerBI, Data Visualization\n\nEDUCATION\nB.Sc in Statistics (2020 - 2023)",
+      "job_description": "Required:\n- Python, SQL, Pandas, Statistics, Power BI, Data Visualization.\n- Strong excel skills required.\n- B.Sc in Statistics or Mathematics.",
+      "expected_resume_skills": ["Data Visualization", "Excel", "Pandas", "Power BI", "Python", "SQL", "Statistics"],
+      "expected_required_skills": ["Python", "SQL", "Pandas", "Statistics", "Power BI", "Data Visualization", "Excel"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [
+        { "category": "EDUCATION", "label": "B.Sc", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-08",
+      "title": "ML Engineer with Scikit-learn Alias and M.E. Equivalence",
+      "category": "data_ml",
+      "company": "Acme",
+      "role": "Machine Learning Engineer",
+      "notes": "sklearn -> Scikit-learn; M.E. equivalent to M.Tech; missing PyTorch.",
+      "resume_text": "SKILLS\nPython, Machine Learning, sklearn, TensorFlow, Pandas, Statistics\n\nEDUCATION\nM.E. in Data Science (2021 - 2023)",
+      "job_description": "Required:\n- Python, Machine Learning, Scikit-learn, TensorFlow, PyTorch, Pandas, Statistics.\nPreferred:\n- M.Tech in Data Science.",
+      "expected_resume_skills": ["Machine Learning", "Pandas", "Python", "Scikit-learn", "Statistics", "TensorFlow"],
+      "expected_required_skills": ["Python", "Pandas", "Statistics", "Machine Learning", "TensorFlow", "PyTorch", "Scikit-learn"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [
+        { "category": "EDUCATION", "label": "M.Tech", "level": "PREFERRED", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 85.71
+    },
+    {
+      "id": "BM-09",
+      "title": "Full Stack Inline Required, Preferred, and Optional Skills",
+      "category": "classification",
+      "company": "Acme",
+      "role": "Full Stack Developer",
+      "notes": "Preferred and optional skills must not enter required JD skills or inflate ATS denominator.",
+      "resume_text": "SKILLS\nJava, SQL",
+      "job_description": "Required: Java, SQL. Preferred: AWS, Docker. Optional: Kubernetes.",
+      "expected_resume_skills": ["Java", "SQL"],
+      "expected_required_skills": ["Java", "SQL"],
+      "expected_preferred_skills": ["Docker", "AWS"],
+      "expected_requirements": [],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-10",
+      "title": "Negated Requirements Alongside Positive Requirements",
+      "category": "negation",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "notes": "No prior AWS / Not looking for MongoDB must not penalize candidate.",
+      "resume_text": "SKILLS\nJava, PostgreSQL",
+      "job_description": "No prior AWS experience required. Not looking for MongoDB. Java and PostgreSQL are required.",
+      "expected_resume_skills": ["Java", "PostgreSQL"],
+      "expected_required_skills": ["Java", "PostgreSQL"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-11",
+      "title": "Overlapping Java Employment Periods",
+      "category": "experience_overlap",
+      "company": "Acme",
+      "role": "Java Developer",
+      "notes": "Jan 2022-Dec 2024 + Jan 2023-Dec 2025 = 4.0 years merged (not 6.0 years).",
+      "resume_text": "SKILLS\nJava\n\nEXPERIENCE\nJava Developer | Acme | Jan 2022 - Dec 2024\nJava Engineer | Beta | Jan 2023 - Dec 2025",
+      "job_description": "Required: Java. 4+ years of Java experience.",
+      "expected_resume_skills": ["Java"],
+      "expected_required_skills": ["Java"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "4+ years (Java)", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-12",
+      "title": "Internship Excluded from Full-Time Experience",
+      "category": "internship",
+      "company": "Acme",
+      "role": "Java Developer",
+      "notes": "3 yrs Java intern + 1 yr full-time Java must NOT satisfy 3+ yrs full-time Java.",
+      "resume_text": "SKILLS\nJava\n\nEXPERIENCE\nJava Software Intern | Acme | Jan 2020 - Dec 2022\nJava Developer | Beta | Jan 2025 - Dec 2025",
+      "job_description": "Required: Java. 3+ years of Java experience.",
+      "expected_resume_skills": ["Java"],
+      "expected_required_skills": ["Java"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "3+ years (Java)", "level": "MANDATORY", "status": "MISSING" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-13",
+      "title": "Adversarial Bullet-Only Technology Duration",
+      "category": "adversarial_experience",
+      "company": "Acme",
+      "role": "Cloud Engineer",
+      "notes": "4-year Java Engineer mentioning AWS once in a bullet must not satisfy 3+ yrs AWS.",
+      "resume_text": "SKILLS\nJava, AWS\n\nEXPERIENCE\nJava Backend Engineer | Acme | Jan 2022 - Dec 2025\n- Built APIs and occasionally deployed to AWS.",
+      "job_description": "Required: Java, AWS. 3+ years of AWS experience.",
+      "expected_resume_skills": ["AWS", "Java"],
+      "expected_required_skills": ["Java", "AWS"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "3+ years (AWS)", "level": "MANDATORY", "status": "INSUFFICIENT_EVIDENCE" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-14",
+      "title": "Adversarial Unmapped Technology Domain",
+      "category": "adversarial_experience",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "notes": "5 yrs Java Engineer must never satisfy 3+ yrs Rust experience.",
+      "resume_text": "SKILLS\nJava\n\nEXPERIENCE\nJava Engineer | Acme | Jan 2021 - Dec 2025",
+      "job_description": "Required: Java. 3+ years of Rust experience.",
+      "expected_resume_skills": ["Java"],
+      "expected_required_skills": ["Java"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "3+ years (Rust)", "level": "MANDATORY", "status": "INSUFFICIENT_EVIDENCE" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-15",
+      "title": "Related Technical Degree vs Non-Equivalent",
+      "category": "education",
+      "company": "Acme",
+      "role": "Software Engineer",
+      "notes": "MCA is related to M.Tech (INSUFFICIENT_EVIDENCE), not directly equivalent.",
+      "resume_text": "SKILLS\nJava, SQL\n\nEDUCATION\nMCA, Example University (2021 - 2024)",
+      "job_description": "Required: Java, SQL, M.Tech in Computer Science.",
+      "expected_resume_skills": ["Java", "SQL"],
+      "expected_required_skills": ["Java", "SQL"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [
+        { "category": "EDUCATION", "label": "M.Tech", "level": "MANDATORY", "status": "INSUFFICIENT_EVIDENCE" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-16",
+      "title": "Non-STEM Broad Degree Is Missing",
+      "category": "education",
+      "company": "Acme",
+      "role": "Software Engineer",
+      "notes": "B.Sc in History must be MISSING for B.Tech in Computer Science.",
+      "resume_text": "SKILLS\nJava, SQL\n\nEDUCATION\nB.Sc in History, Example College (2019 - 2022)",
+      "job_description": "Required: Java, SQL, B.Tech in Computer Science.",
+      "expected_resume_skills": ["Java", "SQL"],
+      "expected_required_skills": ["Java", "SQL"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [
+        { "category": "EDUCATION", "label": "B.Tech", "level": "MANDATORY", "status": "MISSING" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-17",
+      "title": "Certification States: Planned, Expired, and Obtained",
+      "category": "certifications",
+      "company": "Acme",
+      "role": "Cloud Engineer",
+      "notes": "Tests known engine limitation where 'AWS Certified Solutions Architect' in JD also matches 'AWS' skill token.",
+      "resume_text": "SKILLS\nDocker, Kubernetes\n\nCERTIFICATIONS\n- Planning to pursue SAA-C03\n- Certified Kubernetes Administrator (Expired 2023)\n- PMP (Issued 2024)",
+      "job_description": "Required: AWS Certified Solutions Architect, CKA, PMP.",
+      "expected_resume_skills": ["Docker", "Kubernetes"],
+      "expected_required_skills": [],
+      "expected_preferred_skills": [],
+      "expected_requirements": [
+        { "category": "CERTIFICATION", "label": "AWS Certified Solutions Architect", "level": "MANDATORY", "status": "INSUFFICIENT_EVIDENCE" },
+        { "category": "CERTIFICATION", "label": "CKA", "level": "MANDATORY", "status": "MISSING" },
+        { "category": "CERTIFICATION", "label": "PMP", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 0.0
+    },
+    {
+      "id": "BM-18",
+      "title": "Prose, Ownership, and Incidental Mention Adversarial",
+      "category": "adversarial_prose",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "notes": "Excel/Swift prose, company ownership, and aspirational Python must not count.",
+      "resume_text": "SUMMARY\nInterested in learning Python. Ability to Excel under pressure. Ensured a Swift response to outages.\n\nEXPERIENCE\nOur company migrated its infrastructure to AWS.\n\nSKILLS\nJava, SQL",
+      "job_description": "Seeking an AWS Developer who can Excel under pressure and deliver a Swift response. Required: Java, SQL.",
+      "expected_resume_skills": ["Java", "SQL"],
+      "expected_required_skills": ["Java", "SQL"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-19",
+      "title": "Multi-Space, Hyphen, and Version Suffix Aliases",
+      "category": "aliases_punctuation",
+      "company": "Acme",
+      "role": "Full Stack Developer",
+      "notes": "My  SQL and Postgre  SQL must not trigger generic SQL; Next  JS and Node-JS must not trigger JavaScript.",
+      "resume_text": "SKILLS\nPostgre  SQL, My  SQL, Type  Script, Next  JS, Node-JS, CI-CD, C++17, Java17",
+      "job_description": "Required: Postgre  SQL, My  SQL, Type  Script, Next  JS, Node-JS, CI-CD, C++17, Java17.",
+      "expected_resume_skills": ["C++", "CI/CD", "Java", "MySQL", "Next.js", "Node.js", "PostgreSQL", "TypeScript"],
+      "expected_required_skills": ["Java", "C++", "Node.js", "MySQL", "CI/CD", "PostgreSQL", "TypeScript", "Next.js"],
+      "expected_preferred_skills": [],
+      "expected_requirements": [],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "BM-20",
+      "title": "Unmatched Non-Blank JD and Missing Resume Evidence",
+      "category": "missing_evidence",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "notes": "Non-blank JD with only non-catalog skills must not inject RoleCatalog fallback; missing education/exp stay INSUFFICIENT_EVIDENCE.",
+      "resume_text": "",
+      "job_description": "Required: GraphQL, Kafka, Terraform. 2+ years of experience. B.Tech in Computer Science.",
+      "expected_resume_skills": [],
+      "expected_required_skills": [],
+      "expected_preferred_skills": [],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "2+ years", "level": "MANDATORY", "status": "INSUFFICIENT_EVIDENCE" },
+        { "category": "EDUCATION", "label": "B.Tech", "level": "MANDATORY", "status": "INSUFFICIENT_EVIDENCE" }
+      ],
+      "expected_ats_score": 0.0
+    }
+  ]
+}

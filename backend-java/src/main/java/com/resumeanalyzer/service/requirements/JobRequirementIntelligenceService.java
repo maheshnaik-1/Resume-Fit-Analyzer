@@ -166,6 +166,18 @@ public class JobRequirementIntelligenceService {
             + "|CompTIA\\s+(?:Security\\+|Network\\+|A\\+|CySA\\+|PenTest\\+|Cloud\\+))"
     );
 
+    /**
+     * Masks recognized vendor certification titles so downstream JD skill extraction does not
+     * treat vendor or technology tokens embedded inside certification names (e.g., "AWS" in
+     * "AWS Certified Solutions Architect") as standalone skill requirements.
+     */
+    public static String stripNamedCertificationTitles(String text) {
+        if (text == null || text.isBlank()) {
+            return text == null ? "" : text;
+        }
+        return NAMED_VENDOR_CERT_PATTERN.matcher(text).replaceAll(" ");
+    }
+
     private static final Pattern GENERIC_CERT_PHRASE_PATTERN = Pattern.compile(
             "(?i)\\b([A-Za-z0-9+#.]+(?:\\s+[A-Za-z0-9+#.-]+){0,4})\\s+(?:certifications?|certificates?|credentials?|licen[cs]es?)\\b"
     );

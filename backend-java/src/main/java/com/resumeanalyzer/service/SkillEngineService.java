@@ -7,6 +7,7 @@ import com.resumeanalyzer.dto.SkillAnalysisResultDto;
 import com.resumeanalyzer.service.evidence.EvidenceTier;
 import com.resumeanalyzer.service.evidence.SkillEvidenceLedger;
 import com.resumeanalyzer.service.evidence.SkillEvidenceRecord;
+import com.resumeanalyzer.service.requirements.JobRequirementIntelligenceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -1652,6 +1653,10 @@ public class SkillEngineService {
     }
 
     private void collectJobSkillsFromClause(String clause, Set<String> target) {
+        String sanitizedClause = JobRequirementIntelligenceService.stripNamedCertificationTitles(clause);
+        if (sanitizedClause.isBlank()) {
+            return;
+        }
         for (String skill : SkillCatalog.CANONICAL_SKILLS) {
             if (target.contains(skill)) {
                 continue;
@@ -1666,9 +1671,9 @@ public class SkillEngineService {
                 SkillAliasRule rule = (rules != null && i < rules.size()) ? rules.get(i) : null;
                 boolean matched;
                 if (rule != null && (isSqlRule(rule) || isDsRule(rule) || isJsRule(rule))) {
-                    matched = findQualifyingAliasMatcher(pattern, rule, clause) != null;
+                    matched = findQualifyingAliasMatcher(pattern, rule, sanitizedClause) != null;
                 } else {
-                    matched = pattern.matcher(clause).find();
+                    matched = pattern.matcher(sanitizedClause).find();
                 }
                 if (matched) {
                     target.add(skill);

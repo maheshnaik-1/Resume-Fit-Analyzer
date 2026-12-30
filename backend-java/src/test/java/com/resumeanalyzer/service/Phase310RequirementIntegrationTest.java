@@ -72,11 +72,11 @@ class Phase310RequirementIntegrationTest {
         AnalysisResponseDto strong = assemblyService.assembleAnalysis("strong.pdf", strongResume, jd, "Acme", "Backend Developer", 0.1);
         AnalysisResponseDto minimal = assemblyService.assembleAnalysis("minimal.pdf", minimalResume, jd, "Acme", "Backend Developer", 0.1);
 
-        // ATS Option B depends strictly on matched required skills / total required skills (2/3 = 66.67%;
-        // AWS token appears inside "AWS Certified Solutions Architect" and neither resume lists AWS under SKILLS/EXPERIENCE)
-        assertEquals(List.of("Java", "SQL", "AWS"), strong.getJobSkills());
-        assertEquals(66.67, strong.getAtsScore(), 0.0001);
-        assertEquals(66.67, minimal.getAtsScore(), 0.0001);
+        // ATS Option B depends strictly on matched required skills / total required skills (2/2 = 100.0%;
+        // "AWS" inside "AWS Certified Solutions Architect" does not leak into required job skills)
+        assertEquals(List.of("Java", "SQL"), strong.getJobSkills());
+        assertEquals(100.0, strong.getAtsScore(), 0.0001);
+        assertEquals(100.0, minimal.getAtsScore(), 0.0001);
         assertEquals(strong.getMatchedSkills(), minimal.getMatchedSkills());
         assertEquals(strong.getTopMatches(), minimal.getTopMatches());
 

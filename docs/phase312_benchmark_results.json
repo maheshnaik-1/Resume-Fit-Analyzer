@@ -1,0 +1,98 @@
+{
+  "errors" : [ {
+    "severity" : "LOW",
+    "detail" : "Unexpected: Microservices",
+    "case_id" : "BM-02",
+    "root_cause" : "RESUME_SKILL_FALSE_POSITIVE"
+  }, {
+    "severity" : "MEDIUM",
+    "detail" : "Unexpected: AWS",
+    "case_id" : "BM-18",
+    "root_cause" : "JD_REQUIRED_SKILL_FALSE_POSITIVE"
+  } ],
+  "dataset_version" : "1.0.0",
+  "annotation_version" : "1.0.0",
+  "catalog_version" : "1.1.0",
+  "canonical_skill_count" : 76,
+  "alias_mapping_count" : 72,
+  "role_count" : 18,
+  "total_cases" : 20,
+  "resume_skill_metrics" : {
+    "tp" : 74,
+    "fp" : 1,
+    "fn" : 0,
+    "precision" : 0.9867,
+    "recall" : 1.0,
+    "f1" : 0.9933
+  },
+  "jd_required_skill_metrics" : {
+    "tp" : 72,
+    "fp" : 1,
+    "fn" : 0,
+    "precision" : 0.9863,
+    "recall" : 1.0,
+    "f1" : 0.9931
+  },
+  "jd_preferred_skill_metrics" : {
+    "tp" : 3,
+    "fp" : 0,
+    "fn" : 0,
+    "precision" : 1.0,
+    "recall" : 1.0,
+    "f1" : 1.0
+  },
+  "requirement_extraction_metrics" : {
+    "tp" : 22,
+    "fp" : 0,
+    "fn" : 0,
+    "precision" : 1.0,
+    "recall" : 1.0,
+    "f1" : 1.0
+  },
+  "status_confusion_matrix" : {
+    "SATISFIED" : {
+      "SATISFIED" : 13,
+      "MISSING" : 0,
+      "INSUFFICIENT_EVIDENCE" : 0
+    },
+    "MISSING" : {
+      "SATISFIED" : 0,
+      "MISSING" : 3,
+      "INSUFFICIENT_EVIDENCE" : 0
+    },
+    "INSUFFICIENT_EVIDENCE" : {
+      "SATISFIED" : 0,
+      "MISSING" : 0,
+      "INSUFFICIENT_EVIDENCE" : 6
+    }
+  },
+  "status_class_metrics" : {
+    "SATISFIED" : {
+      "tp" : 13,
+      "fp" : 0,
+      "fn" : 0,
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0
+    },
+    "MISSING" : {
+      "tp" : 3,
+      "fp" : 0,
+      "fn" : 0,
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0
+    },
+    "INSUFFICIENT_EVIDENCE" : {
+      "tp" : 6,
+      "fp" : 0,
+      "fn" : 0,
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0
+    }
+  },
+  "ats_formula_consistent_cases" : 20,
+  "ats_deterministic_cases" : 20,
+  "ats_in_bounds_cases" : 20
+}
