@@ -82,6 +82,7 @@ public class SkillEngineService {
     // action clause (e.g. ", but I personally configured ...", ", while I built ...", ", my role ...").
     private static final Pattern OWNERSHIP_CONTRAST_BOUNDARY = Pattern.compile(
             ",\\s*(?:(?:and|but|while|however|whereas|yet|although|though)\\s+)?(?:(?:(?:i|we)\\s+)?(?:personally\\s+)?(?:have\\s+)?(?:built|building|developed|developing|implemented|implementing|created|creating|maintained|maintaining|managed|managing|optimized|designed|engineered|deployed|configured|integrated|used|using|worked\\s+on|worked\\s+with|working\\s+(?:on|with)|migrated|contributed|authored|wrote|performed)\\b|my\\s+(?:responsibility|role|work|part|focus)\\b)"
+            + "|(?:,\\s*|\\s+)(?:but|while|however|whereas|yet|although|though)\\s+(?:i\\s+(?:am|have)\\s+)?(?:personally\\s+)?(?:experienced|proficient|skilled|strong|expert|hands[- ]on)\\s+(?:in|with|on)\\b"
             + "|\\s+(?:and|but|while|however|whereas|yet|although|though)\\s+i\\s+(?:personally\\s+)?(?:have\\s+)?(?:built|developed|implemented|created|maintained|managed|optimized|designed|engineered|deployed|configured|integrated|used|worked\\s+on|worked\\s+with|migrated|contributed|authored|wrote|performed)\\b",
             Pattern.CASE_INSENSITIVE
     );
@@ -102,7 +103,9 @@ public class SkillEngineService {
             + "(?:managing|managed|using|used|running|building|built|maintaining|owning|handling|handled|migrating|migrated|implementing|implemented|deploying|deployed|configuring|configured|integrating|integrated|developing|developed|transitioning|transitioned|switching|switched|adopting|adopted|responsible\\s+for)"
             + "|(?:where\\s+)?(?:the|our|other|their|another|my)\\s+(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad|colleague|peer|coworker|mentor|platform\\s+ops)(?!\\s+and\\s+i\\b)\\s+(?:(?:who|that)\\s+)?"
             + "(?:uses?|used|runs?|running|managed|maintains?|maintained|handled|owned|deployed|built|developed|migrated|implemented|moved|transitioned|switched|adopted|configured|integrated|created|designed|engineered|architected|administered|refactored|containerized|orchestrated|scaled|automated)"
-            + "|(?:managed|owned|implemented|built|developed|deployed|maintained|configured|migrated|operated|supported|handled|administered)\\s+by\\s+(?:a\\s+|the\\s+|our\\s+|other\\s+|their\\s+)?(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad|platform\\s+ops|ops\\s+team|infra\\s+team)"
+            + "|(?:managed|owned|implemented|built|developed|deployed|maintained|configured|migrated|operated|supported|handled|administered)\\s+by\\s+(?:(?:an?|the|our|other|their|another)\\s+)?(?:(?:external|third[- ]party)\\s+)?(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad|platform\\s+ops|ops\\s+team|infra\\s+team|vendors?|consultants?|contractors?|agenc(?:y|ies))"
+            + "|(?:(?:the|our|an?|other|their|another|my)\\s+)?(?:(?:external|third[- ]party)\\s+)?(?:[A-Za-z-]+\\s+){0,2}(?:vendors?|consultants?|contractors?|agenc(?:y|ies))\\s+(?:(?:who|that)\\s+)?"
+            + "(?:uses?|used|runs?|running|managed|maintains?|maintained|handled|owned|deployed|built|developed|migrated|implemented|moved|transitioned|switched|adopted|configured|integrated|created|designed|engineered|architected|administered|refactored|containerized|orchestrated|scaled|automated)"
             + "|worked\\s+with\\s+(?:a\\s+|the\\s+|our\\s+)?(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad)\\s+on)\\b",
             Pattern.CASE_INSENSITIVE
     );
@@ -138,7 +141,7 @@ public class SkillEngineService {
     );
 
     private static final Pattern KEYWORD_LABEL_PATTERN = Pattern.compile(
-            "\\bkeywords?\\b",
+            "\\b(?:keywords?|tags?)\\b",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -639,7 +642,16 @@ public class SkillEngineService {
                     }
 
                     recordExcludedInlineSpans(line, ResumeSectionParserService.SECTION_SKILLS, records);
-                    String cleanLine = stripIncidentalAndCertMentions(line).trim();
+                    // F1: Apply negation-only guard inside SKILLS (do not apply org/team ownership exclusions here).
+                    String skillsNoIncidental = stripIncidentalAndCertMentions(line).trim();
+                    String cleanLine = processOwnershipPattern(
+                            skillsNoIncidental,
+                            RESUME_NEGATION_START_PATTERN,
+                            ResumeSectionParserService.SECTION_SKILLS,
+                            line,
+                            "NEGATED_EXPERIENCE",
+                            records
+                    ).trim();
                     if (!cleanLine.isEmpty()) {
                         appendMatchedRecords(
                                 cleanLine,
@@ -1397,7 +1409,16 @@ public class SkillEngineService {
                         continue;
                     }
 
-                    String cleanLine = stripIncidentalAndCertMentions(line).trim();
+                    // F1: Apply negation-only guard inside SKILLS (parity with extractEvidence).
+                    String skillsNoIncidental = stripIncidentalAndCertMentions(line).trim();
+                    String cleanLine = processOwnershipPattern(
+                            skillsNoIncidental,
+                            RESUME_NEGATION_START_PATTERN,
+                            null,
+                            null,
+                            null,
+                            null
+                    ).trim();
                     if (!cleanLine.isEmpty()) {
                         sb.append(cleanLine).append("\n");
                     }
