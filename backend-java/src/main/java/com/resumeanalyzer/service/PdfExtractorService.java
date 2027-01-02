@@ -1,5 +1,6 @@
 package com.resumeanalyzer.service;
 
+import com.resumeanalyzer.catalog.SkillCatalog;
 import com.resumeanalyzer.exception.InvalidFileException;
 import com.resumeanalyzer.exception.PdfParsingException;
 import org.apache.pdfbox.Loader;
@@ -9,6 +10,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class PdfExtractorService {
@@ -16,6 +26,40 @@ public class PdfExtractorService {
     public static final int MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB limit (5,242,880 bytes)
     public static final int MAX_PAGES = 50;
     public static final int MAX_FILENAME_LENGTH = 255;
+
+    private static final int MARGIN_BAND_LINES = 2;
+    private static final int MIN_REPEATING_HEADER_FOOTER_LEN = 10;
+
+    private static final Pattern SOFT_HYPHEN_WRAP_PATTERN = Pattern.compile("\u00AD[ \\t]*\\r?\\n[ \\t]*");
+    private static final Pattern HYPHENATED_WRAP_PATTERN = Pattern.compile("([A-Za-z]{2,})-[ \\t]*\\r?\\n[ \\t]*([A-Za-z]{2,})");
+    private static final Pattern SPLIT_SKILL_WRAP_PATTERN = Pattern.compile("([A-Za-z]{2,})[ \\t]*\\r?\\n[ \\t]*([A-Za-z]{2,})");
+    private static final Pattern PAGE_NUMBER_NORMALIZE_PATTERN = Pattern.compile("(?i)\\bpage\\s+\\d+(?:\\s+of\\s+\\d+)?\\b|\\b\\d+\\s*/\\s*\\d+\\b");
+    private static final Pattern SECTION_HEADING_GUARD_PATTERN = Pattern.compile(
+            "(?i)^(?:summary|objective|profile|skills?|technical\\s+skills?|experience|work\\s+experience|projects?|education|certifications?|achievements?|awards?|languages?|references?)\\s*:?$"
+    );
+
+    private static final Map<String, String> SINGLE_TOKEN_CANONICAL_SKILLS = buildSingleTokenCanonicalSkills();
+
+    private static Map<String, String> buildSingleTokenCanonicalSkills() {
+        Map<String, String> map = new HashMap<>();
+        for (String skill : SkillCatalog.CANONICAL_SKILLS) {
+            boolean eligibleLength = skill.length() >= 6 || "MySQL".equals(skill);
+            if (eligibleLength && skill.indexOf(' ') < 0 && skill.indexOf('/') < 0 && skill.indexOf('.') < 0) {
+                map.put(skill.toLowerCase(Locale.ROOT), skill);
+            }
+        }
+        return map;
+    }
+
+    private static final Set<String> ALL_CANONICAL_LOWER = buildAllCanonicalLower();
+
+    private static Set<String> buildAllCanonicalLower() {
+        Set<String> set = new HashSet<>();
+        for (String skill : SkillCatalog.CANONICAL_SKILLS) {
+            set.add(skill.toLowerCase(Locale.ROOT));
+        }
+        return set;
+    }
 
     /**
      * Strips directory traversal segments, drive prefixes, and control characters from an
@@ -112,20 +156,172 @@ public class PdfExtractorService {
                 throw new InvalidFileException("PDF exceeds the maximum allowed limit of " + MAX_PAGES + " pages. Please upload a shorter resume.");
             }
             PDFTextStripper stripper = new PDFTextStripper();
-            text = stripper.getText(document);
+            if (pageCount == 1) {
+                text = stripper.getText(document);
+            } else {
+                List<String> pageTexts = new ArrayList<>(pageCount);
+                for (int p = 1; p <= pageCount; p++) {
+                    stripper.setStartPage(p);
+                    stripper.setEndPage(p);
+                    pageTexts.add(stripper.getText(document));
+                }
+                text = stripRepeatingHeadersAndFooters(pageTexts);
+            }
         } catch (InvalidFileException | PdfParsingException e) {
             throw e;
         } catch (Exception e) {
             throw new PdfParsingException("Unable to parse the PDF file. The file may be corrupted, encrypted, or password-protected.", e);
         }
 
-        // 6. Validate Extractable Text Content (>= 10 chars)
-        String cleanedText = text != null ? text.trim() : "";
+        // 6. Normalize soft hyphens & line-wrapped canonical technology names safely
+        String normalizedText = normalizeWrappedText(text);
+
+        // 7. Validate Extractable Text Content (>= 10 chars)
+        String cleanedText = normalizedText.trim();
         if (cleanedText.length() < 10) {
             throw new InvalidFileException("No readable text found in the PDF. Scanned or image-only documents without an embedded text layer are not supported.");
         }
 
         return cleanedText;
+    }
+
+    /**
+     * Suppresses only reliably repeating top/bottom margin lines across multi-page PDFs.
+     * Never removes middle body lines, bullet lines, or known resume section headings.
+     */
+    static String stripRepeatingHeadersAndFooters(List<String> pageTexts) {
+        if (pageTexts == null || pageTexts.size() < 2) {
+            return pageTexts == null || pageTexts.isEmpty() ? "" : (pageTexts.get(0) != null ? pageTexts.get(0) : "");
+        }
+        int pageCount = pageTexts.size();
+        int threshold = pageCount == 2 ? 2 : (int) Math.ceil(pageCount * 0.6);
+
+        List<List<String>> pagesLines = new ArrayList<>(pageCount);
+        Map<String, Integer> topCounts = new HashMap<>();
+        Map<String, Integer> bottomCounts = new HashMap<>();
+
+        for (String pageText : pageTexts) {
+            List<String> lines = new ArrayList<>();
+            if (pageText != null) {
+                for (String raw : pageText.split("\\r?\\n")) {
+                    String trimmed = raw.trim();
+                    if (!trimmed.isEmpty()) {
+                        lines.add(trimmed);
+                    }
+                }
+            }
+            pagesLines.add(lines);
+            if (lines.size() <= 3) {
+                continue;
+            }
+
+            Set<String> seenTop = new HashSet<>();
+            int topEnd = Math.min(MARGIN_BAND_LINES, lines.size());
+            for (int i = 0; i < topEnd; i++) {
+                String candidate = lines.get(i);
+                if (isEligibleHeaderFooterCandidate(candidate)) {
+                    seenTop.add(normalizeMarginLine(candidate));
+                }
+            }
+            seenTop.forEach(k -> topCounts.merge(k, 1, Integer::sum));
+
+            Set<String> seenBottom = new HashSet<>();
+            int bottomStart = Math.max(topEnd, lines.size() - MARGIN_BAND_LINES);
+            for (int i = bottomStart; i < lines.size(); i++) {
+                String candidate = lines.get(i);
+                if (isEligibleHeaderFooterCandidate(candidate)) {
+                    seenBottom.add(normalizeMarginLine(candidate));
+                }
+            }
+            seenBottom.forEach(k -> bottomCounts.merge(k, 1, Integer::sum));
+        }
+
+        StringBuilder sb = new StringBuilder();
+        for (List<String> lines : pagesLines) {
+            int topEnd = Math.min(MARGIN_BAND_LINES, lines.size());
+            int bottomStart = Math.max(topEnd, lines.size() - MARGIN_BAND_LINES);
+            boolean canStrip = lines.size() > 3;
+
+            for (int i = 0; i < lines.size(); i++) {
+                String line = lines.get(i);
+                boolean drop = false;
+                if (canStrip && isEligibleHeaderFooterCandidate(line)) {
+                    String key = normalizeMarginLine(line);
+                    if (i < topEnd && topCounts.getOrDefault(key, 0) >= threshold) {
+                        drop = true;
+                    } else if (i >= bottomStart && bottomCounts.getOrDefault(key, 0) >= threshold) {
+                        drop = true;
+                    }
+                }
+                if (!drop) {
+                    sb.append(line).append('\n');
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    private static boolean isEligibleHeaderFooterCandidate(String line) {
+        if (line == null || line.length() < MIN_REPEATING_HEADER_FOOTER_LEN) {
+            return false;
+        }
+        if (line.startsWith("-") || line.startsWith("•") || line.startsWith("*") || line.startsWith("·")) {
+            return false;
+        }
+        return !SECTION_HEADING_GUARD_PATTERN.matcher(line).matches();
+    }
+
+    private static String normalizeMarginLine(String line) {
+        String normalized = PAGE_NUMBER_NORMALIZE_PATTERN.matcher(line).replaceAll("page #");
+        return normalized.replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Rejoins Unicode soft hyphens and line-wrapped canonical technology names while preserving
+     * normal word boundaries, standalone skills, and unrelated multi-line text.
+     */
+    static String normalizeWrappedText(String text) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+        // 1. Remove Unicode soft hyphens (wrapped or inline)
+        String out = SOFT_HYPHEN_WRAP_PATTERN.matcher(text).replaceAll("");
+        out = out.replace("\u00AD", "");
+
+        // 2. Rejoin explicit hyphenated line wraps ONLY when the joined token is a known single-token canonical skill
+        Matcher hyphenMatcher = HYPHENATED_WRAP_PATTERN.matcher(out);
+        StringBuilder hyphenSb = new StringBuilder(out.length());
+        while (hyphenMatcher.find()) {
+            String left = hyphenMatcher.group(1);
+            String right = hyphenMatcher.group(2);
+            String joinedLower = (left + right).toLowerCase(Locale.ROOT);
+            String canonical = SINGLE_TOKEN_CANONICAL_SKILLS.get(joinedLower);
+            if (canonical != null) {
+                hyphenMatcher.appendReplacement(hyphenSb, Matcher.quoteReplacement(left + right));
+            } else {
+                hyphenMatcher.appendReplacement(hyphenSb, Matcher.quoteReplacement(hyphenMatcher.group(0)));
+            }
+        }
+        hyphenMatcher.appendTail(hyphenSb);
+        out = hyphenSb.toString();
+
+        // 3. Rejoin unhyphenated line wraps ONLY when the joined token is a known single-token canonical skill
+        //    AND the left fragment is not itself a standalone canonical skill (so e.g. "Java\nScript" stays separate).
+        Matcher splitMatcher = SPLIT_SKILL_WRAP_PATTERN.matcher(out);
+        StringBuilder splitSb = new StringBuilder(out.length());
+        while (splitMatcher.find()) {
+            String left = splitMatcher.group(1);
+            String right = splitMatcher.group(2);
+            String leftLower = left.toLowerCase(Locale.ROOT);
+            String joinedLower = (left + right).toLowerCase(Locale.ROOT);
+            if (!ALL_CANONICAL_LOWER.contains(leftLower) && SINGLE_TOKEN_CANONICAL_SKILLS.containsKey(joinedLower)) {
+                splitMatcher.appendReplacement(splitSb, Matcher.quoteReplacement(left + right));
+            } else {
+                splitMatcher.appendReplacement(splitSb, Matcher.quoteReplacement(splitMatcher.group(0)));
+            }
+        }
+        splitMatcher.appendTail(splitSb);
+        return splitSb.toString();
     }
 
     private void validateExtension(String filename) {

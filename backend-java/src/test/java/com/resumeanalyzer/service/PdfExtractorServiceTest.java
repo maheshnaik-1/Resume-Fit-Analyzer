@@ -254,4 +254,57 @@ public class PdfExtractorServiceTest {
         assertTrue(extracted.contains("Page 10:"));
         assertTrue(elapsedMs < 5000L, "10-page PDF extraction took unexpectedly long: " + elapsedMs + " ms");
     }
+
+    @Test
+    @DisplayName("16. Wrapped text normalization rejoins soft hyphens and split canonical skills without merging unrelated words")
+    void testWrappedTextNormalization() {
+        assertEquals("Microservices", PdfExtractorService.normalizeWrappedText("Micro\u00AD\nservices"));
+        assertEquals("Microservices", PdfExtractorService.normalizeWrappedText("Micro-\nservices"));
+        assertEquals("PostgreSQL", PdfExtractorService.normalizeWrappedText("Postgre\nSQL"));
+        assertEquals("MySQL, Docker", PdfExtractorService.normalizeWrappedText("My\nSQL, Docker"));
+        assertEquals("JavaScript", PdfExtractorService.normalizeWrappedText("Java\u00ADScript"));
+
+        // Must preserve normal word boundaries, standalone skills, section headers, and paragraph breaks
+        assertEquals("Java-\nbased", PdfExtractorService.normalizeWrappedText("Java-\nbased"));
+        assertEquals("Java\nScript", PdfExtractorService.normalizeWrappedText("Java\nScript"));
+        assertEquals("SKILLS\nJava", PdfExtractorService.normalizeWrappedText("SKILLS\nJava"));
+        assertEquals("Postgre\n\nSQL", PdfExtractorService.normalizeWrappedText("Postgre\n\nSQL"));
+        assertEquals("Post\nMail", PdfExtractorService.normalizeWrappedText("Post\nMail"));
+    }
+
+    @Test
+    @DisplayName("17. Repeating multi-page headers/footers are suppressed without dropping legitimate skills, bullets, or headings")
+    void testRepeatingHeaderFooterSuppression() {
+        String page1 = String.join("\n",
+                "SYNTHETIC HEADER | Page 1 of 2 | Confidential",
+                "PRIYA DEVOPS",
+                "SKILLS",
+                "Docker, Kubernetes, Linux",
+                "Synthetic Footer | Template AWS Reference"
+        );
+        String page2 = String.join("\n",
+                "SYNTHETIC HEADER | Page 2 of 2 | Confidential",
+                "EXPERIENCE",
+                "DevOps Engineer | Demo Ops | Jan 2023 - Dec 2025",
+                "- Operated Docker clusters on Linux.",
+                "Synthetic Footer | Template AWS Reference"
+        );
+        String cleaned = PdfExtractorService.stripRepeatingHeadersAndFooters(java.util.List.of(page1, page2));
+        assertFalse(cleaned.contains("SYNTHETIC HEADER"));
+        assertFalse(cleaned.contains("Template AWS Reference"));
+        assertTrue(cleaned.contains("Docker, Kubernetes, Linux"));
+        assertTrue(cleaned.contains("EXPERIENCE"));
+        assertTrue(cleaned.contains("- Operated Docker clusters on Linux."));
+
+        // Single-page PDF content is never stripped
+        String single = "SYNTHETIC HEADER | Page 1 of 1\nSKILLS\nJava, AWS\nFooter AWS";
+        assertEquals(single, PdfExtractorService.stripRepeatingHeadersAndFooters(java.util.List.of(single)));
+
+        // Repeated section headings and bullet lines are never stripped
+        String p1 = "SKILLS\nJava, Docker\nEXPERIENCE\n- Built REST APIs with Docker";
+        String p2 = "SKILLS\nSQL, Git\nPROJECTS\n- Built REST APIs with Docker";
+        String kept = PdfExtractorService.stripRepeatingHeadersAndFooters(java.util.List.of(p1, p2));
+        assertTrue(kept.contains("SKILLS"));
+        assertTrue(kept.contains("- Built REST APIs with Docker"));
+    }
 }

@@ -208,6 +208,44 @@ class Phase311AdvancedRequirementMatchingTest {
         assertEquals(66.67, atsScoringService.calculateFinalAtsScore(2, 3), 0.0001);
     }
 
+    @Test
+    @DisplayName("6. Numeric MM/YYYY employment date ranges merge accurately, exclude internships, and ignore invalid numeric dates")
+    void testNumericMmYyyyDateRanges() {
+        String java4YrJd = "Required: 4+ years of Java experience.";
+
+        // Overlapping 01/2022 - 12/2024 + Jan 2023 - Dec 2025 merges to 4.0 years (48 months) -> SATISFIED
+        String overlappingResume = "SKILLS\nJava\n\nEXPERIENCE\n"
+                + "Java Software Intern | Demo Corp | 01/2020 - 12/2021\n"
+                + "Java Developer | Example A | 01/2022 - 12/2024\n"
+                + "Java Engineer | Example B | Jan 2023 - Dec 2025";
+        assertEquals(RequirementMatchStatus.SATISFIED,
+                statusFor(service.analyzeAndCompare(java4YrJd, overlappingResume), "4+ years (Java)"));
+
+        // Internship-only MM/YYYY range does not satisfy full-time requirement
+        String internOnly = "SKILLS\nJava\n\nEXPERIENCE\nJava Intern | Demo Corp | 01/2020 - 12/2024";
+        assertEquals(RequirementMatchStatus.INSUFFICIENT_EVIDENCE,
+                statusFor(service.analyzeAndCompare(java4YrJd, internOnly), "4+ years (Java)"));
+
+        // Single-digit month + en-dash + Present must not inflate via "2022 - Present" suffix
+        // Fixed clock is 2026-12-30: 06/2022 - 12/2026 = 55 months (4 yrs 7 mos); 5+ years (60 mos) must stay MISSING
+        String midYearPresent = "SKILLS\nJava\n\nEXPERIENCE\nJava Developer | Demo Corp | 6/2022 \u2013 Present";
+        assertEquals(RequirementMatchStatus.MISSING,
+                statusFor(service.analyzeAndCompare("Required: 5+ years of Java experience.", midYearPresent), "5+ years (Java)"));
+        assertEquals(RequirementMatchStatus.SATISFIED,
+                statusFor(service.analyzeAndCompare("Required: 4+ years of Java experience.", midYearPresent), "4+ years (Java)"));
+
+        // Invalid months, DD/MM/YYYY, MM/YYYY/DD, YYYY/MM, and reversed ranges are ignored safely
+        String invalidDates = "SKILLS\nJava\n\nEXPERIENCE\n"
+                + "Java Developer | A | 13/2020 - 12/2024\n"
+                + "Java Developer | B | 00/2020 - 12/2024\n"
+                + "Java Developer | C | 12/01/2020 - 12/12/2024\n"
+                + "Java Developer | D | 01/2020/15 - 12/2024/30\n"
+                + "Java Developer | E | 2020/01 - 2024/12\n"
+                + "Java Developer | F | 05/2025 - 01/2024";
+        assertEquals(RequirementMatchStatus.INSUFFICIENT_EVIDENCE,
+                statusFor(service.analyzeAndCompare(java4YrJd, invalidDates), "4+ years (Java)"));
+    }
+
     private RequirementMatchStatus statusFor(JobRequirementProfile profile, String label) {
         return profile.comparisonResults().stream()
                 .filter(item -> label.equals(item.requirementLabel()))

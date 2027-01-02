@@ -1,0 +1,257 @@
+{
+  "findings" : [ {
+    "layout" : "headers_footers",
+    "stage" : "PDF_EXTRACTION",
+    "detail" : "Token missing after PDF extraction: SYNTHETIC HEADER",
+    "case_id" : "PDF-10",
+    "error_type" : "MISSING_EXTRACTED_TOKEN"
+  }, {
+    "layout" : "headers_footers",
+    "stage" : "PDF_EXTRACTION",
+    "detail" : "Token missing after PDF extraction: Synthetic Footer",
+    "case_id" : "PDF-10",
+    "error_type" : "MISSING_EXTRACTED_TOKEN"
+  } ],
+  "dataset_version" : "1.0.0",
+  "annotation_version" : "1.0.0",
+  "catalog_version" : "1.1.0",
+  "canonical_skill_count" : 76,
+  "alias_mapping_count" : 72,
+  "role_count" : 18,
+  "total_pdfs" : 13,
+  "expected_extractable_pdfs" : 11,
+  "extraction_succeeded_count" : 11,
+  "extraction_failed_count" : 2,
+  "expected_failure_handled_count" : 2,
+  "token_preservation_rate" : 0.9787,
+  "resume_skill_metrics" : {
+    "tp" : 73,
+    "fp" : 0,
+    "fn" : 0,
+    "precision" : 1.0,
+    "recall" : 1.0,
+    "f1" : 1.0
+  },
+  "jd_required_skill_metrics" : {
+    "tp" : 64,
+    "fp" : 0,
+    "fn" : 0,
+    "precision" : 1.0,
+    "recall" : 1.0,
+    "f1" : 1.0
+  },
+  "requirement_extraction_metrics" : {
+    "tp" : 19,
+    "fp" : 0,
+    "fn" : 0,
+    "precision" : 1.0,
+    "recall" : 1.0,
+    "f1" : 1.0
+  },
+  "status_confusion_matrix" : {
+    "SATISFIED" : {
+      "SATISFIED" : 17,
+      "MISSING" : 0,
+      "INSUFFICIENT_EVIDENCE" : 0
+    },
+    "MISSING" : {
+      "SATISFIED" : 0,
+      "MISSING" : 1,
+      "INSUFFICIENT_EVIDENCE" : 0
+    },
+    "INSUFFICIENT_EVIDENCE" : {
+      "SATISFIED" : 0,
+      "MISSING" : 0,
+      "INSUFFICIENT_EVIDENCE" : 1
+    }
+  },
+  "status_class_metrics" : {
+    "SATISFIED" : {
+      "tp" : 17,
+      "fp" : 0,
+      "fn" : 0,
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0
+    },
+    "MISSING" : {
+      "tp" : 1,
+      "fp" : 0,
+      "fn" : 0,
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0
+    },
+    "INSUFFICIENT_EVIDENCE" : {
+      "tp" : 1,
+      "fp" : 0,
+      "fn" : 0,
+      "precision" : 1.0,
+      "recall" : 1.0,
+      "f1" : 1.0
+    }
+  },
+  "ats_formula_consistent_cases" : 11,
+  "ats_deterministic_cases" : 11,
+  "ats_in_bounds_cases" : 11,
+  "layout_failure_counts" : {
+    "headers_footers" : 2
+  },
+  "case_results" : [ {
+    "id" : "PDF-01",
+    "file" : "pdf01_single_column_java.pdf",
+    "layout" : "single_column",
+    "extraction_succeeded" : true,
+    "expected_extraction_success" : true,
+    "extraction_error" : null,
+    "extracted_chars" : 509,
+    "missing_tokens" : [ ],
+    "actual_ats_score" : 100.0,
+    "expected_ats_score" : 100.0,
+    "extraction_ms" : 6
+  }, {
+    "id" : "PDF-02",
+    "file" : "pdf02_two_column_fullstack.pdf",
+    "layout" : "two_column",
+    "extraction_succeeded" : true,
+    "expected_extraction_success" : true,
+    "extraction_error" : null,
+    "extracted_chars" : 386,
+    "missing_tokens" : [ ],
+    "actual_ats_score" : 100.0,
+    "expected_ats_score" : 100.0,
+    "extraction_ms" : 4
+  }, {
+    "id" : "PDF-03",
+    "file" : "pdf03_mixed_fonts_python.pdf",
+    "layout" : "mixed_fonts_styles",
+    "extraction_succeeded" : true,
+    "expected_extraction_success" : true,
+    "extraction_error" : null,
+    "extracted_chars" : 356,
+    "missing_tokens" : [ ],
+    "actual_ats_score" : 100.0,
+    "expected_ats_score" : 100.0,
+    "extraction_ms" : 6
+  }, {
+    "id" : "PDF-04",
+    "file" : "pdf04_table_skills_data.pdf",
+    "layout" : "tables",
+    "extraction_succeeded" : true,
+    "expected_extraction_success" : true,
+    "extraction_error" : null,
+    "extracted_chars" : 223,
+    "missing_tokens" : [ ],
+    "actual_ats_score" : 100.0,
+    "expected_ats_score" : 100.0,
+    "extraction_ms" : 3
+  }, {
+    "id" : "PDF-05",
+    "file" : "pdf05_multipage_cloud.pdf",
+    "layout" : "multi_page",
+    "extraction_succeeded" : true,
+    "expected_extraction_success" : true,
+    "extraction_error" : null,
+    "extracted_chars" : 499,
+    "missing_tokens" : [ ],
+    "actual_ats_score" : 100.0,
+    "expected_ats_score" : 100.0,
+    "extraction_ms" : 6
+  }, {
+    "id" : "PDF-06",
+    "file" : "pdf06_dense_skills_frontend.pdf",
+    "layout" : "dense_skills",
+    "extraction_succeeded" : true,
+    "expected_extraction_success" : true,
+    "extraction_error" : null,
+    "extracted_chars" : 283,
+    "missing_tokens" : [ ],
+    "actual_ats_score" : 100.0,
+    "expected_ats_score" : 100.0,
+    "extraction_ms" : 4
+  }, {
+    "id" : "PDF-07",
+    "file" : "pdf07_edu_certs_ml.pdf",
+    "layout" : "education_certs",
+    "extraction_succeeded" : true,
+    "expected_extraction_success" : true,
+    "extraction_error" : null,
+    "extracted_chars" : 350,
+    "missing_tokens" : [ ],
+    "actual_ats_score" : 100.0,
+    "expected_ats_score" : 100.0,
+    "extraction_ms" : 4
+  }, {
+    "id" : "PDF-08",
+    "file" : "pdf08_varied_dates_backend.pdf",
+    "layout" : "date_formats",
+    "extraction_succeeded" : true,
+    "expected_extraction_success" : true,
+    "extraction_error" : null,
+    "extracted_chars" : 270,
+    "missing_tokens" : [ ],
+    "actual_ats_score" : 100.0,
+    "expected_ats_score" : 100.0,
+    "extraction_ms" : 3
+  }, {
+    "id" : "PDF-09",
+    "file" : "pdf09_broken_wrapping_java.pdf",
+    "layout" : "broken_wrapping",
+    "extraction_succeeded" : true,
+    "expected_extraction_success" : true,
+    "extraction_error" : null,
+    "extracted_chars" : 205,
+    "missing_tokens" : [ ],
+    "actual_ats_score" : 100.0,
+    "expected_ats_score" : 100.0,
+    "extraction_ms" : 3
+  }, {
+    "id" : "PDF-10",
+    "file" : "pdf10_headers_footers_devops.pdf",
+    "layout" : "headers_footers",
+    "extraction_succeeded" : true,
+    "expected_extraction_success" : true,
+    "extraction_error" : null,
+    "extracted_chars" : 186,
+    "missing_tokens" : [ "SYNTHETIC HEADER", "Synthetic Footer" ],
+    "actual_ats_score" : 83.33,
+    "expected_ats_score" : 83.33,
+    "extraction_ms" : 8
+  }, {
+    "id" : "PDF-11",
+    "file" : "pdf11_unicode_punctuation.pdf",
+    "layout" : "unicode_punctuation",
+    "extraction_succeeded" : true,
+    "expected_extraction_success" : true,
+    "extraction_error" : null,
+    "extracted_chars" : 303,
+    "missing_tokens" : [ ],
+    "actual_ats_score" : 100.0,
+    "expected_ats_score" : 100.0,
+    "extraction_ms" : 3
+  }, {
+    "id" : "PDF-12",
+    "file" : "pdf12_blank_scanned.pdf",
+    "layout" : "scanned_image_only",
+    "extraction_succeeded" : false,
+    "expected_extraction_success" : false,
+    "extraction_error" : "No readable text found in the PDF. Scanned or image-only documents without an embedded text layer are not supported.",
+    "extracted_chars" : 0,
+    "missing_tokens" : [ ],
+    "actual_ats_score" : null,
+    "expected_ats_score" : 0.0,
+    "extraction_ms" : 2
+  }, {
+    "id" : "PDF-13",
+    "file" : "pdf13_corrupted.pdf",
+    "layout" : "corrupted_pdf",
+    "extraction_succeeded" : false,
+    "expected_extraction_success" : false,
+    "extraction_error" : "Unable to parse the PDF file. The file may be corrupted, encrypted, or password-protected.",
+    "extracted_chars" : 0,
+    "missing_tokens" : [ ],
+    "actual_ats_score" : null,
+    "expected_ats_score" : 0.0,
+    "extraction_ms" : 0
+  } ]
+}

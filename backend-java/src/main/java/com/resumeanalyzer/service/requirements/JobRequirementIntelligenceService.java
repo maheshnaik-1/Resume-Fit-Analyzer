@@ -211,6 +211,11 @@ public class JobRequirementIntelligenceService {
             "(?i)\\b(?:(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+)?(19\\d{2}|20\\d{2})(?:\\s*[-–—]\\s*|\\s+to\\s+)(?:(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+)?(19\\d{2}|20\\d{2}|Present|Current|Till\\s+Date|Now)\\b"
     );
 
+    // Numeric MM/YYYY - MM/YYYY (or MM/YYYY - Present/Current/Till Date/Now), guarded against DD/MM/YYYY, MM/YYYY/DD, and invalid months.
+    private static final Pattern RESUME_NUMERIC_DATE_RANGE_PATTERN = Pattern.compile(
+            "(?i)(?<![\\d./-])(0?[1-9]|1[0-2])/(19\\d{2}|20\\d{2})(?![\\d./])(?:\\s*[-–—]\\s*|\\s+to\\s+)(?:(0?[1-9]|1[0-2])/(19\\d{2}|20\\d{2})|(Present|Current|Till\\s+Date|Now))(?![\\d./])"
+    );
+
     private static final Pattern RESUME_FRESHER_CUE_PATTERN = Pattern.compile(
             "(?i)\\b(?:freshers?|entry[\\s-]+level|new\\s+grad(?:uate)?|recent\\s+grad(?:uate)?|pursuing|final\\s+year\\s+student|undergraduate\\s+student)\\b"
     );
@@ -1006,8 +1011,33 @@ public class JobRequirementIntelligenceService {
                     mentionedDomainsInExp.addAll(extractKnownTechDomains(line));
                 }
 
+                // Match numeric MM/YYYY ranges first so suffixes like "2022 - Present" in "06/2022 - Present"
+                // do not double-count or override the explicit start month.
+                List<int[]> numericDateSpans = new ArrayList<>();
+                Matcher numDm = RESUME_NUMERIC_DATE_RANGE_PATTERN.matcher(line);
+                while (numDm.find()) {
+                    numericDateSpans.add(new int[]{numDm.start(), numDm.end()});
+                    if (currentEntryIsInternship) {
+                        sawInternship = true;
+                        continue;
+                    }
+                    DateInterval interval = parseNumericDateInterval(numDm, now);
+                    if (interval != null) {
+                        fullTimeIntervals.add(interval);
+                        currentRoleInterval = interval;
+                        Set<String> headerDomains = extractKnownTechDomains(RESUME_ROLE_HEADER_SPLIT_PATTERN.split(line)[0]);
+                        headerDomains.addAll(currentRoleTitleDomains);
+                        for (String dom : headerDomains) {
+                            domainIntervals.computeIfAbsent(dom, k -> new ArrayList<>()).add(interval);
+                        }
+                    }
+                }
+
                 Matcher dm = RESUME_DATE_RANGE_PATTERN.matcher(line);
                 while (dm.find()) {
+                    if (overlapsAnySpan(dm.start(), dm.end(), numericDateSpans)) {
+                        continue;
+                    }
                     if (currentEntryIsInternship) {
                         sawInternship = true;
                         continue;
@@ -1126,6 +1156,36 @@ public class JobRequirementIntelligenceService {
             end = now;
         }
         return new DateInterval(start, end);
+    }
+
+    private DateInterval parseNumericDateInterval(Matcher dm, YearMonth now) {
+        int startMonth = Integer.parseInt(dm.group(1));
+        int startYear = Integer.parseInt(dm.group(2));
+        YearMonth start = YearMonth.of(startYear, startMonth);
+        YearMonth end;
+        if (dm.group(5) != null) {
+            end = now;
+        } else {
+            int endMonth = Integer.parseInt(dm.group(3));
+            int endYear = Integer.parseInt(dm.group(4));
+            end = YearMonth.of(endYear, endMonth);
+        }
+        if (end.isBefore(start) || start.isAfter(now)) {
+            return null;
+        }
+        if (end.isAfter(now)) {
+            end = now;
+        }
+        return new DateInterval(start, end);
+    }
+
+    private static boolean overlapsAnySpan(int start, int end, List<int[]> spans) {
+        for (int[] span : spans) {
+            if (start < span[1] && end > span[0]) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Month parseMonth(String token) {
