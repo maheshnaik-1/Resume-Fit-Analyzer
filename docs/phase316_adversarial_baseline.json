@@ -1,0 +1,159 @@
+{
+  "findings" : [ {
+    "scenario" : "1_project_passive_platform_mention",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: Kubernetes",
+    "case_id" : "ADV-02"
+  }, {
+    "scenario" : "2_teammate_attribution",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: PyTorch",
+    "case_id" : "ADV-03"
+  }, {
+    "scenario" : "2_teammate_attribution",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: TensorFlow",
+    "case_id" : "ADV-03"
+  }, {
+    "scenario" : "2_third_party_attribution",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: AWS",
+    "case_id" : "ADV-04"
+  }, {
+    "scenario" : "3_negative_statements",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: Azure",
+    "case_id" : "ADV-05"
+  }, {
+    "scenario" : "3_negative_statements",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: Kubernetes",
+    "case_id" : "ADV-05"
+  }, {
+    "scenario" : "3_negative_statements",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: MongoDB",
+    "case_id" : "ADV-05"
+  }, {
+    "scenario" : "3_negative_and_aspirational",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: Docker",
+    "case_id" : "ADV-06"
+  }, {
+    "scenario" : "4_objective_only",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: AWS",
+    "case_id" : "ADV-07"
+  }, {
+    "scenario" : "4_objective_only",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: CI/CD",
+    "case_id" : "ADV-07"
+  }, {
+    "scenario" : "4_objective_only",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: Docker",
+    "case_id" : "ADV-07"
+  }, {
+    "scenario" : "4_objective_only",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: Kubernetes",
+    "case_id" : "ADV-07"
+  }, {
+    "scenario" : "5_tags_and_company_list",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: AWS",
+    "case_id" : "ADV-10"
+  }, {
+    "scenario" : "5_tags_and_company_list",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: Docker",
+    "case_id" : "ADV-10"
+  }, {
+    "scenario" : "5_tags_and_company_list",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: Java",
+    "case_id" : "ADV-10"
+  }, {
+    "scenario" : "5_tags_and_company_list",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: Kubernetes",
+    "case_id" : "ADV-10"
+  }, {
+    "scenario" : "5_tags_and_company_list",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: Python",
+    "case_id" : "ADV-10"
+  }, {
+    "scenario" : "7_unrelated_sections_refs_interests",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: AWS",
+    "case_id" : "ADV-13"
+  }, {
+    "scenario" : "7_unrelated_sections_refs_interests",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: Java",
+    "case_id" : "ADV-13"
+  }, {
+    "scenario" : "8_mixed_demonstrated_and_learning",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: Kubernetes",
+    "case_id" : "ADV-16"
+  }, {
+    "scenario" : "12_three_overlapping_periods",
+    "category" : "CONTEXT_OWNERSHIP_FAILURE",
+    "detail" : "False positive resume skill: C",
+    "case_id" : "ADV-21"
+  }, {
+    "scenario" : "13_cert_states_all_four",
+    "category" : "CLASSIFICATION_FAILURE",
+    "detail" : "CERTIFICATION|CISSP|MANDATORY: expected MISSING got SATISFIED",
+    "case_id" : "ADV-22"
+  }, {
+    "scenario" : "15_ambiguous_insufficient_evidence",
+    "category" : "EXTRACTION_FAILURE",
+    "detail" : "Missing requirement extraction: CERTIFICATION|AWS Certified Solutions Architect|MANDATORY",
+    "case_id" : "ADV-24"
+  } ],
+  "dataset_version" : "1.0.0",
+  "annotation_version" : "1.0.0",
+  "catalog_version" : "1.1.0",
+  "canonical_skill_count" : 76,
+  "alias_mapping_count" : 72,
+  "role_count" : 18,
+  "total_cases" : 24,
+  "resume_skill_metrics" : {
+    "tp" : 31,
+    "fp" : 21,
+    "fn" : 0,
+    "precision" : 0.5962,
+    "recall" : 1.0,
+    "f1" : 0.747
+  },
+  "experience_correct" : 4,
+  "experience_total" : 4,
+  "certification_correct" : 3,
+  "certification_total" : 5,
+  "education_correct" : 2,
+  "education_total" : 2,
+  "status_confusion_matrix" : {
+    "SATISFIED" : {
+      "SATISFIED" : 2,
+      "MISSING" : 0,
+      "INSUFFICIENT_EVIDENCE" : 0
+    },
+    "MISSING" : {
+      "SATISFIED" : 1,
+      "MISSING" : 4,
+      "INSUFFICIENT_EVIDENCE" : 0
+    },
+    "INSUFFICIENT_EVIDENCE" : {
+      "SATISFIED" : 0,
+      "MISSING" : 0,
+      "INSUFFICIENT_EVIDENCE" : 3
+    }
+  },
+  "ats_formula_consistent_cases" : 24,
+  "ats_deterministic_cases" : 24,
+  "ats_in_bounds_cases" : 24
+}

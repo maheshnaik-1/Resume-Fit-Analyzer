@@ -459,7 +459,7 @@ public class JobRequirementIntelligenceService {
     );
 
     private static final Pattern CERT_LINE_NEGATED_PATTERN = Pattern.compile(
-            "(?i)\\b(?:not\\s+(?:yet\\s+)?(?:obtained|completed|earned|passed|renewed|active)|did\\s+not\\s+pass|failed|no\\s+longer\\s+hold|without)\\b"
+            "(?i)\\b(?:not\\s+(?:yet\\s+)?(?:obtained|completed|earned|passed|renewed|active)|not\\s+certified(?:\\s+(?:in|as))?|did\\s+not\\s+pass|do(?:es)?\\s+not\\s+hold|don'?t\\s+hold|never\\s+(?:held|obtained|earned|completed|passed)|failed|no\\s+longer\\s+hold|without)\\b"
     );
 
     private static final Pattern CERT_LINE_PURSUING_OR_PLANNED_PATTERN = Pattern.compile(

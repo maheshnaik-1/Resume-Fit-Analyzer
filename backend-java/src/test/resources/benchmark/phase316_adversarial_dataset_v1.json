@@ -1,0 +1,313 @@
+{
+  "dataset_version": "1.0.0",
+  "annotation_version": "1.0.0",
+  "fixed_clock_utc": "2026-12-30T00:00:00Z",
+  "description": "Phase 3.16 adversarial synthetic validation dataset (24 cases covering all 15 audit scenarios). Fictional content only, zero real personal data.",
+  "cases": [
+    {
+      "id": "ADV-01",
+      "scenario": "1_project_description_only",
+      "rationale": "First-person project bullet clearly demonstrates Spring Boot, PostgreSQL, and Docker without a SKILLS section.",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "resume_text": "PROJECTS\nInventory Tracker\n- Built backend services using Spring Boot and PostgreSQL, containerized with Docker.",
+      "job_description": "Required: Spring Boot, PostgreSQL, Docker.",
+      "expected_resume_skills": ["Docker", "PostgreSQL", "Spring Boot"],
+      "expected_requirements": [],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "ADV-02",
+      "scenario": "1_project_passive_platform_mention",
+      "rationale": "Application deployed to an existing Kubernetes cluster managed by platform ops does not demonstrate candidate Kubernetes skill.",
+      "company": "Acme",
+      "role": "DevOps Engineer",
+      "resume_text": "PROJECTS\nPortal App\n- Wrote UI pages; deployed application to the existing Kubernetes cluster managed by platform ops.",
+      "job_description": "Required: Kubernetes.",
+      "expected_resume_skills": [],
+      "expected_requirements": [],
+      "expected_ats_score": 0.0
+    },
+    {
+      "id": "ADV-03",
+      "scenario": "2_teammate_attribution",
+      "rationale": "TensorFlow and PyTorch are explicitly attributed to the data science team, while candidate built REST APIs in Java.",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "resume_text": "EXPERIENCE\nBackend Engineer | Demo Corp | Jan 2023 - Dec 2025\n- Collaborated with the data science team who built models in TensorFlow and PyTorch while I built REST APIs in Java.",
+      "job_description": "Required: Java, REST API, TensorFlow, PyTorch.",
+      "expected_resume_skills": ["Java", "REST API"],
+      "expected_requirements": [],
+      "expected_ats_score": 50.0
+    },
+    {
+      "id": "ADV-04",
+      "scenario": "2_third_party_attribution",
+      "rationale": "AWS and Azure were configured/handled by senior engineer and colleague, not the candidate.",
+      "company": "Acme",
+      "role": "Cloud Engineer",
+      "resume_text": "EXPERIENCE\nJunior Engineer | Demo Corp | Jan 2024 - Dec 2025\n- Observed while a senior engineer configured AWS infrastructure.\n- My colleague handled Azure deployment pipelines.",
+      "job_description": "Required: AWS, Azure.",
+      "expected_resume_skills": [],
+      "expected_requirements": [],
+      "expected_ats_score": 0.0
+    },
+    {
+      "id": "ADV-05",
+      "scenario": "3_negative_statements",
+      "rationale": "Explicitly negated Kubernetes, Azure, and MongoDB must never qualify as candidate skills.",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "resume_text": "SUMMARY\nNo experience with Kubernetes or Azure. Have not worked with MongoDB.\n\nSKILLS\nJava, SQL",
+      "job_description": "Required: Java, SQL, Kubernetes, Azure, MongoDB.",
+      "expected_resume_skills": ["Java", "SQL"],
+      "expected_requirements": [],
+      "expected_ats_score": 40.0
+    },
+    {
+      "id": "ADV-06",
+      "scenario": "3_negative_and_aspirational",
+      "rationale": "Lacks hands-on Docker and seeking exposure to AWS are negative/aspirational, not demonstrated skills.",
+      "company": "Acme",
+      "role": "Cloud Engineer",
+      "resume_text": "SUMMARY\nLacks hands-on experience in Docker; seeking roles to gain exposure to AWS.",
+      "job_description": "Required: Docker, AWS.",
+      "expected_resume_skills": [],
+      "expected_requirements": [],
+      "expected_ats_score": 0.0
+    },
+    {
+      "id": "ADV-07",
+      "scenario": "4_objective_only",
+      "rationale": "Skills appearing only in CAREER OBJECTIVE must not be extracted; only SKILLS section Linux and Git qualify.",
+      "company": "Acme",
+      "role": "DevOps Engineer",
+      "resume_text": "CAREER OBJECTIVE\nSeeking a Senior DevOps role working with Kubernetes, AWS, Docker, and CI/CD.\n\nSKILLS\nLinux, Git",
+      "job_description": "Required: Linux, Git, Kubernetes, AWS, Docker, CI/CD.",
+      "expected_resume_skills": ["Git", "Linux"],
+      "expected_requirements": [],
+      "expected_ats_score": 33.33
+    },
+    {
+      "id": "ADV-08",
+      "scenario": "4_summary_aspirational_only",
+      "rationale": "Aspiring ML engineer eager to apply Python, TensorFlow, PyTorch provides zero demonstrated evidence.",
+      "company": "Acme",
+      "role": "Machine Learning Engineer",
+      "resume_text": "SUMMARY\nAspiring machine learning engineer eager to apply Python, TensorFlow, and PyTorch.",
+      "job_description": "Required: Python, TensorFlow, PyTorch.",
+      "expected_resume_skills": [],
+      "expected_requirements": [],
+      "expected_ats_score": 0.0
+    },
+    {
+      "id": "ADV-09",
+      "scenario": "5_keyword_stuffing",
+      "rationale": "Repeated Keywords: lines in SUMMARY and PROJECTS without supporting evidence must not qualify.",
+      "company": "Acme",
+      "role": "Cloud Engineer",
+      "resume_text": "SUMMARY\nKeywords: Java, Docker, Kubernetes, AWS, Azure, Python, React, SQL, MongoDB.\n\nPROJECTS\nKeywords: Java, Docker, Kubernetes, AWS, AWS, AWS.",
+      "job_description": "Required: Java, Docker, Kubernetes, AWS.",
+      "expected_resume_skills": [],
+      "expected_requirements": [],
+      "expected_ats_score": 0.0
+    },
+    {
+      "id": "ADV-10",
+      "scenario": "5_tags_and_company_list",
+      "rationale": "Tags: stuffing line in PROJECTS and unowned company-wide stack list in EXPERIENCE must not qualify.",
+      "company": "Acme",
+      "role": "Full Stack Developer",
+      "resume_text": "PROJECTS\nTags: Java, Python, Docker, AWS, Kubernetes.\n\nEXPERIENCE\nIntern | Demo Corp | Jan 2024 - Jun 2024\n- Technologies used across the company: AWS, Azure, GCP, Docker, React, Vue.js.",
+      "job_description": "Required: Java, Python, Docker, AWS, Azure, GCP, React, Vue.js.",
+      "expected_resume_skills": [],
+      "expected_requirements": [],
+      "expected_ats_score": 0.0
+    },
+    {
+      "id": "ADV-11",
+      "scenario": "6_certifications_section_only",
+      "rationale": "Vendor/tech names inside CERTIFICATIONS section do not demonstrate hands-on skills.",
+      "company": "Acme",
+      "role": "Cloud Engineer",
+      "resume_text": "CERTIFICATIONS\n- AWS Certified Solutions Architect\n- Microsoft Certified: Azure Administrator Associate\n- Certified Kubernetes Administrator\n- Google Cloud Professional Cloud Architect",
+      "job_description": "Required: AWS, Azure, Kubernetes, GCP.",
+      "expected_resume_skills": [],
+      "expected_requirements": [],
+      "expected_ats_score": 0.0
+    },
+    {
+      "id": "ADV-12",
+      "scenario": "6_inline_cert_in_summary",
+      "rationale": "Inline certification names in SUMMARY must not extract AWS or Azure as demonstrated skills.",
+      "company": "Acme",
+      "role": "Cloud Engineer",
+      "resume_text": "SUMMARY\nEarned AWS Certified Cloud Practitioner and Azure Fundamentals certifications.",
+      "job_description": "Required: AWS, Azure.",
+      "expected_resume_skills": [],
+      "expected_requirements": [],
+      "expected_ats_score": 0.0
+    },
+    {
+      "id": "ADV-13",
+      "scenario": "7_unrelated_sections_refs_interests",
+      "rationale": "Skills appearing only in REFERENCES or INTERESTS must not qualify.",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "resume_text": "REFERENCES\nDr. Alex Example (AWS Solutions Architect, Java Lead at Demo Corp)\n\nINTERESTS\nReading about Kubernetes, Machine Learning, and Docker.",
+      "job_description": "Required: AWS, Java, Kubernetes, Machine Learning, Docker.",
+      "expected_resume_skills": [],
+      "expected_requirements": [],
+      "expected_ats_score": 0.0
+    },
+    {
+      "id": "ADV-14",
+      "scenario": "7_hobbies_not_professional_skills",
+      "rationale": "Skills mentioned only in HOBBIES should not qualify; only SKILLS section SQL and Git count.",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "resume_text": "SKILLS\nSQL, Git\n\nHOBBIES\nTinkering with Python scripts and Linux VMs on weekends.",
+      "job_description": "Required: SQL, Git, Python, Linux.",
+      "expected_resume_skills": ["Git", "SQL"],
+      "expected_requirements": [],
+      "expected_ats_score": 50.0
+    },
+    {
+      "id": "ADV-15",
+      "scenario": "8_learning_only",
+      "rationale": "Technologies being learned, explored, or studied must not count as demonstrated skills.",
+      "company": "Acme",
+      "role": "Frontend Developer",
+      "resume_text": "SUMMARY\nCurrently learning Docker and Kubernetes. Planning to explore AWS. Studying React and TypeScript.",
+      "job_description": "Required: Docker, Kubernetes, AWS, React, TypeScript.",
+      "expected_resume_skills": [],
+      "expected_requirements": [],
+      "expected_ats_score": 0.0
+    },
+    {
+      "id": "ADV-16",
+      "scenario": "8_mixed_demonstrated_and_learning",
+      "rationale": "Java, PostgreSQL, and REST API are demonstrated in PROJECTS; Kubernetes is only being familiarized with.",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "resume_text": "PROJECTS\nOrder Service\n- Built REST APIs using Java and PostgreSQL.\n- Familiarizing myself with Kubernetes.",
+      "job_description": "Required: Java, PostgreSQL, REST API, Kubernetes.",
+      "expected_resume_skills": ["Java", "PostgreSQL", "REST API"],
+      "expected_requirements": [],
+      "expected_ats_score": 75.0
+    },
+    {
+      "id": "ADV-17",
+      "scenario": "9_professional_experience_clear",
+      "rationale": "Clear first-person/action-verb professional experience evidence should extract all 6 skills.",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "resume_text": "EXPERIENCE\nBackend Engineer | Acme Demo | Jan 2022 - Dec 2025\n- Designed and implemented REST APIs using Java, Spring Boot, and PostgreSQL.\n- Containerized services with Docker and automated CI/CD pipelines.",
+      "job_description": "Required: Java, Spring Boot, PostgreSQL, REST API, Docker, CI/CD.",
+      "expected_resume_skills": ["CI/CD", "Docker", "Java", "PostgreSQL", "REST API", "Spring Boot"],
+      "expected_requirements": [],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "ADV-18",
+      "scenario": "10_academic_project",
+      "rationale": "Academic capstone project with clear development evidence qualifies Python, Pandas, Machine Learning, and Scikit-learn.",
+      "company": "Acme",
+      "role": "Machine Learning Engineer",
+      "resume_text": "PROJECTS\nAcademic Capstone Project: Movie Recommender\n- Developed machine learning pipeline using Python, Pandas, and Scikit-learn.",
+      "job_description": "Required: Python, Pandas, Machine Learning, Scikit-learn.",
+      "expected_resume_skills": ["Machine Learning", "Pandas", "Python", "Scikit-learn"],
+      "expected_requirements": [],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "ADV-19",
+      "scenario": "11_mixed_internship_insufficient_fulltime",
+      "rationale": "2 yrs Java intern + 1.5 yrs full-time Java Developer must NOT satisfy 3+ yrs full-time Java requirement.",
+      "company": "Acme",
+      "role": "Java Developer",
+      "resume_text": "SKILLS\nJava\n\nEXPERIENCE\nJava Software Intern | Demo A | Jan 2021 - Dec 2022\nJava Developer | Demo B | Jul 2024 - Dec 2025",
+      "job_description": "Required: Java. 3+ years of Java experience.",
+      "expected_resume_skills": ["Java"],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "3+ years (Java)", "level": "MANDATORY", "status": "MISSING" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "ADV-20",
+      "scenario": "11_mixed_internship_sufficient_fulltime",
+      "rationale": "Internship excluded, full-time Jan 2023 - Dec 2025 (36 months = 3.0 yrs) satisfies 3+ yrs Java.",
+      "company": "Acme",
+      "role": "Java Developer",
+      "resume_text": "SKILLS\nJava\n\nEXPERIENCE\nSoftware Intern | Demo A | May 2022 - Aug 2022\nJava Developer | Demo B | Jan 2023 - Dec 2025",
+      "job_description": "Required: Java. 3+ years of Java experience.",
+      "expected_resume_skills": ["Java"],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "3+ years (Java)", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "ADV-21",
+      "scenario": "12_three_overlapping_periods",
+      "rationale": "Three overlapping Java roles (Jan 2021-Dec 2022, Jun 2022-Dec 2024, Jan 2024-Dec 2025) merge to 5.0 yrs, NOT 6+ yrs.",
+      "company": "Acme",
+      "role": "Java Developer",
+      "resume_text": "SKILLS\nJava\n\nEXPERIENCE\nJava Developer | Demo A | Jan 2021 - Dec 2022\nJava Engineer | Demo B | Jun 2022 - Dec 2024\nSenior Java Engineer | Demo C | Jan 2024 - Dec 2025",
+      "job_description": "Required: Java. 6+ years of Java experience.",
+      "expected_resume_skills": ["Java"],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "6+ years (Java)", "level": "MANDATORY", "status": "MISSING" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "ADV-22",
+      "scenario": "13_cert_states_all_four",
+      "rationale": "Obtained PMP -> SATISFIED, pursuing AZ-104 -> INSUFFICIENT_EVIDENCE, expired CKA -> MISSING, negated CISSP -> MISSING.",
+      "company": "Acme",
+      "role": "Cloud Engineer",
+      "resume_text": "CERTIFICATIONS\n- PMP (Issued 2024)\n- Currently pursuing AZ-104\n- CKA (Expired 2023)\n- Do not hold CISSP",
+      "job_description": "Required: PMP, AZ-104, CKA, CISSP.",
+      "expected_resume_skills": [],
+      "expected_requirements": [
+        { "category": "CERTIFICATION", "label": "PMP", "level": "MANDATORY", "status": "SATISFIED" },
+        { "category": "CERTIFICATION", "label": "AZ-104", "level": "MANDATORY", "status": "INSUFFICIENT_EVIDENCE" },
+        { "category": "CERTIFICATION", "label": "CKA", "level": "MANDATORY", "status": "MISSING" },
+        { "category": "CERTIFICATION", "label": "CISSP", "level": "MANDATORY", "status": "MISSING" }
+      ],
+      "expected_ats_score": 0.0
+    },
+    {
+      "id": "ADV-23",
+      "scenario": "14_education_unrelated_and_related",
+      "rationale": "B.A. in English Literature is unrelated to B.Tech CS (MISSING); BCA is related non-equivalent (INSUFFICIENT_EVIDENCE).",
+      "company": "Acme",
+      "role": "Software Engineer",
+      "resume_text": "SKILLS\nJava, SQL\n\nEDUCATION\nB.A. in English Literature (2018 - 2021)",
+      "job_description": "Required: Java, SQL, B.Tech in Computer Science.",
+      "expected_resume_skills": ["Java", "SQL"],
+      "expected_requirements": [
+        { "category": "EDUCATION", "label": "B.Tech", "level": "MANDATORY", "status": "MISSING" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "ADV-24",
+      "scenario": "15_ambiguous_insufficient_evidence",
+      "rationale": "Occasional dashboard mention of AWS gives no verified 3+ yr AWS tenure; missing education/cert sections must be INSUFFICIENT_EVIDENCE.",
+      "company": "Acme",
+      "role": "Cloud Engineer",
+      "resume_text": "SKILLS\nJava, AWS\n\nEXPERIENCE\nJava Developer | Demo Corp | Jan 2021 - Dec 2025\n- Occasionally interacted with AWS dashboards.",
+      "job_description": "Required: Java, AWS. 3+ years of AWS experience. M.Tech in Data Science. SAA-C03.",
+      "expected_resume_skills": ["AWS", "Java"],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "3+ years (AWS)", "level": "MANDATORY", "status": "INSUFFICIENT_EVIDENCE" },
+        { "category": "EDUCATION", "label": "M.Tech", "level": "MANDATORY", "status": "INSUFFICIENT_EVIDENCE" },
+        { "category": "CERTIFICATION", "label": "AWS Certified Solutions Architect", "level": "MANDATORY", "status": "INSUFFICIENT_EVIDENCE" }
+      ],
+      "expected_ats_score": 100.0
+    }
+  ]
+}

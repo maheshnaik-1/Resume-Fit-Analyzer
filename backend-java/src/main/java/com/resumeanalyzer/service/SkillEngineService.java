@@ -40,6 +40,11 @@ public class SkillEngineService {
             Pattern.CASE_INSENSITIVE
     );
 
+    private static final Pattern UNRELATED_SECTION_HEADING_PATTERN = Pattern.compile(
+            "^(?:[-*•·▪●#\\s]*)(?:references?|interests?(?:\\s*(?:&|and|/)\\s*hobb(?:y|ies))?|hobb(?:y|ies)|leisure(?:\\s+activities)?)\\s*:?$",
+            Pattern.CASE_INSENSITIVE
+    );
+
     private static final Pattern CONTACT_LINE_PATTERN = Pattern.compile(
             "(?i)^(?:address|contact(?:\\s+no)?|phone|tel|mobile|mail(?:\\s+id)?|email|linkedin|github|portfolio|website)\\s*[:\\-–—].*"
     );
@@ -60,8 +65,10 @@ public class SkillEngineService {
             + "|(?:planning|hoping|aiming|eager|keen|want(?:s|ed|ing)?|looking\\s+(?:forward\\s+)?|aspire|willing)\\s+to\\s+learn(?:ing)?"
             + "|passionate\\s+about|curious\\s+about|hobbies?\\s+include(?:s|d)?)\\s+(?:" + INCIDENTAL_CLAUSE_STOP + ")+"
             + "|\\b(?:attended|participated\\s+in|completed|watched|took|enrolled\\s+in|joined)\\s+(?:a\\s+|an\\s+|the\\s+|online\\s+)?(?:seminar|webinar|workshop|conference|session|talk|lecture|bootcamp|meetup|course)\\s+(?:on|about|in|covering|for|titled)\\s+(?:" + INCIDENTAL_CLAUSE_STOP + ")+"
-            + "|\\b(?:exposure\\s+to|exposed\\s+to|familiar\\s+with|familiarity\\s+with\\s+(?:the\\s+concept\\s+of\\s+)?|basic\\s+awareness\\s+of)\\s+(?:" + INCIDENTAL_CLAUSE_STOP + ")+"
-            + "|\\b(?:seeking|looking\\s+for)\\s+(?:a\\s+|an\\s+)?(?:role|position|job|opportunity|internship|career)\\s+(?:involving|in|using|with|focused\\s+on|related\\s+to)\\s+(?:" + INCIDENTAL_CLAUSE_STOP + ")+"
+            + "|\\b(?:exposure\\s+to|exposed\\s+to|familiar\\s+with|familiarity\\s+with\\s+(?:the\\s+concept\\s+of\\s+)?|familiariz(?:e|ing)\\s+(?:myself\\s+)?with|basic\\s+awareness\\s+of)\\s+(?:" + INCIDENTAL_CLAUSE_STOP + ")+"
+            + "|\\b(?:seeking|looking\\s+for)\\s+(?:a\\s+|an\\s+)?(?:[A-Za-z0-9/+#-]+\\s+){0,3}(?:role|position|job|opportunity|internship|career)\\s+(?:involving|in|using|with|working\\s+with|focused\\s+on|related\\s+to)\\s+(?:" + INCIDENTAL_CLAUSE_STOP + ")+"
+            + "|\\b(?:deployed|hosted|pushed|shipped)\\s+(?:the\\s+|an?\\s+|our\\s+|my\\s+)?(?:app(?:lication)?|service|code|portal|site|api|backend|frontend)\\s+(?:to|on|onto)\\s+(?:the\\s+)?(?:existing|shared|company|org(?:anization)?|platform|ops|cloud)?\\s*(?:[^.;,\\n]{0,60}?)\\s+(?:managed|owned|maintained|operated|administered|run)\\s+by\\s+(?:platform\\s+ops|ops\\s+team|infra(?:structure)?\\s+team|another\\s+team|the\\s+team|other\\s+team)\\b"
+            + "|\\b(?:observed|watched)\\s+while\\s+(?:a\\s+|an\\s+|the\\s+)?(?:[A-Za-z-]+\\s+){0,2}(?:engineer|developer|architect|colleague|peer|mentor|team)\\s+(?:[^.;,\\n]{0,80})"
             + "|\\b(?:with\\s+)?(?:a\\s+|an\\s+)?(?:strong\\s+)?(?:passion|interest|curiosity|desire|eagerness|enthusiasm)\\s+(?:for|in)\\s+(?:" + INCIDENTAL_CLAUSE_STOP + ")+",
             Pattern.CASE_INSENSITIVE
     );
@@ -91,12 +98,24 @@ public class SkillEngineService {
     // Intentionally excludes infinitive "to build/develop/implement/migrate" and "my team and I" so personal contributions stay intact.
     private static final Pattern TEAM_OWNERSHIP_START_PATTERN = Pattern.compile(
             "\\b(?:(?:(?:collaborated|worked\\s+closely|partnered|coordinated|interfaced)\\s+with|worked\\s+alongside|assisted|supported)\\s+"
-            + "(?:a\\s+|the\\s+|cross[- ]functional\\s+)?(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad)\\s+"
-            + "(?:managing|managed|using|used|running|building|maintaining|owning|handling|migrating|migrated|implementing|implemented|deploying|deployed|configuring|configured|integrating|integrated|developing|developed|transitioning|transitioned|switching|switched|adopting|adopted|responsible\\s+for)"
-            + "|(?:where\\s+)?(?:the|our|other|their|another|my)\\s+(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad)(?!\\s+and\\s+i\\b)\\s+"
+            + "(?:a\\s+|the\\s+|cross[- ]functional\\s+)?(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad|colleagues?|peers?|coworkers?|mentors?|platform\\s+ops)\\s+(?:(?:who|that)\\s+)?"
+            + "(?:managing|managed|using|used|running|building|built|maintaining|owning|handling|handled|migrating|migrated|implementing|implemented|deploying|deployed|configuring|configured|integrating|integrated|developing|developed|transitioning|transitioned|switching|switched|adopting|adopted|responsible\\s+for)"
+            + "|(?:where\\s+)?(?:the|our|other|their|another|my)\\s+(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad|colleague|peer|coworker|mentor|platform\\s+ops)(?!\\s+and\\s+i\\b)\\s+(?:(?:who|that)\\s+)?"
             + "(?:uses?|used|runs?|running|managed|maintains?|maintained|handled|owned|deployed|built|developed|migrated|implemented|moved|transitioned|switched|adopted|configured|integrated|created|designed|engineered|architected|administered|refactored|containerized|orchestrated|scaled|automated)"
-            + "|(?:managed|owned|implemented|built|developed|deployed|maintained|configured|migrated|operated|supported|handled|administered)\\s+by\\s+(?:a\\s+|the\\s+|our\\s+|other\\s+|their\\s+)?(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad)"
+            + "|(?:managed|owned|implemented|built|developed|deployed|maintained|configured|migrated|operated|supported|handled|administered)\\s+by\\s+(?:a\\s+|the\\s+|our\\s+|other\\s+|their\\s+)?(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad|platform\\s+ops|ops\\s+team|infra\\s+team)"
             + "|worked\\s+with\\s+(?:a\\s+|the\\s+|our\\s+)?(?:[A-Za-z-]+\\s+){0,2}(?:team|engineers?|developers?|group|squad)\\s+on)\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    // Phase 3.16 D2: Explicit negative resume statements (never applied inside SKILLS section).
+    private static final Pattern RESUME_NEGATION_START_PATTERN = Pattern.compile(
+            "\\b(?:no\\s+(?:prior\\s+|previous\\s+|hands[- ]on\\s+|real[- ]world\\s+|production\\s+)?experience\\s+(?:with|in)"
+            + "|have\\s+not\\s+(?:worked|used|built|developed|implemented|had\\s+experience)\\s+(?:with|in|on)"
+            + "|haven'?t\\s+(?:worked|used|built|developed|implemented)\\s+(?:with|in|on)"
+            + "|never\\s+(?:worked|used|built|developed|implemented)\\s+(?:with|in|on)"
+            + "|lacks?\\s+(?:hands[- ]on\\s+)?(?:experience|knowledge|proficiency|skills?)\\s+(?:with|in)"
+            + "|not\\s+(?:experienced|proficient|skilled|familiar)\\s+(?:with|in)"
+            + "|without\\s+(?:prior\\s+|hands[- ]on\\s+)?experience\\s+(?:with|in))\\b",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -114,7 +133,7 @@ public class SkillEngineService {
     );
 
     private static final Pattern PROJECT_EXCLUDED_LABEL_PATTERN = Pattern.compile(
-            "\\b(?:duration|role|position|team|company|organization|employer|location|client|dates?|timeline|period|links?|url|github|repo|repository|demo|website|summary|overview|objective|description|note|status|size|award|achievement|workshop|seminar|webinar|course|certification|certificate|credential|license|address|contact|phone|tel|mobile|email|mail|grade|class|score|cgpa|gpa|percentage|marks|category|phase|level|section|department|dept|keywords?)\\b",
+            "\\b(?:duration|role|position|team|company|organization|employer|location|client|dates?|timeline|period|links?|url|github|repo|repository|demo|website|summary|overview|objective|description|note|status|size|award|achievement|workshop|seminar|webinar|course|certification|certificate|credential|license|address|contact|phone|tel|mobile|email|mail|grade|class|score|cgpa|gpa|percentage|marks|category|phase|level|section|department|dept|keywords?|tags?)\\b",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -813,7 +832,8 @@ public class SkillEngineService {
                 inExcludedCategory = false;
                 continue;
             }
-            if (INTEREST_HOBBY_LINE_PATTERN.matcher(line).find()) {
+            if (INTEREST_HOBBY_LINE_PATTERN.matcher(line).find()
+                    || UNRELATED_SECTION_HEADING_PATTERN.matcher(line).matches()) {
                 inExcludedCategory = true;
                 continue;
             }
@@ -938,12 +958,20 @@ public class SkillEngineService {
                 "ORG_OWNERSHIP",
                 records
         );
-        processOwnershipPattern(
+        String withoutTeam = processOwnershipPattern(
                 withoutOrg,
                 TEAM_OWNERSHIP_START_PATTERN,
                 sourceSection,
                 originalLine,
                 "TEAM_OWNERSHIP",
+                records
+        );
+        processOwnershipPattern(
+                withoutTeam,
+                RESUME_NEGATION_START_PATTERN,
+                sourceSection,
+                originalLine,
+                "NEGATED_EXPERIENCE",
                 records
         );
     }
@@ -953,7 +981,8 @@ public class SkillEngineService {
             return "";
         }
         String withoutOrg = processOwnershipPattern(line, ORG_OWNERSHIP_START_PATTERN, null, null, null, null);
-        return processOwnershipPattern(withoutOrg, TEAM_OWNERSHIP_START_PATTERN, null, null, null, null);
+        String withoutTeam = processOwnershipPattern(withoutOrg, TEAM_OWNERSHIP_START_PATTERN, null, null, null, null);
+        return processOwnershipPattern(withoutTeam, RESUME_NEGATION_START_PATTERN, null, null, null, null);
     }
 
     private String processOwnershipPattern(
@@ -1188,7 +1217,8 @@ public class SkillEngineService {
                 inExcludedCategory = false;
                 continue;
             }
-            if (INTEREST_HOBBY_LINE_PATTERN.matcher(line).find()) {
+            if (INTEREST_HOBBY_LINE_PATTERN.matcher(line).find()
+                    || UNRELATED_SECTION_HEADING_PATTERN.matcher(line).matches()) {
                 inExcludedCategory = true;
                 continue;
             }
