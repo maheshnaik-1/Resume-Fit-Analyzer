@@ -307,4 +307,32 @@ public class PdfExtractorServiceTest {
         assertTrue(kept.contains("SKILLS"));
         assertTrue(kept.contains("- Built REST APIs with Docker"));
     }
+
+    @Test
+    @DisplayName("18. Ligatures and non-breaking spaces normalize cleanly including ALL-CAPS words like CERTIfiCATIONS")
+    void testLigatureAndNbspNormalization() {
+        assertEquals("CERTIFICATIONS", PdfExtractorService.normalizeWrappedText("CERTIfiCATIONS"));
+        assertEquals("CERTIFICATIONS", PdfExtractorService.normalizeWrappedText("CERTI\uFB01CATIONS"));
+        assertEquals("Proficient in workflows", PdfExtractorService.normalizeWrappedText("Pro\uFB01cient in work\uFB02ows"));
+        assertEquals("Spring Boot", PdfExtractorService.normalizeWrappedText("Spring\u00A0Boot"));
+        assertEquals("Office", PdfExtractorService.normalizeWrappedText("O\uFB03ce"));
+        assertEquals("OFFICE", PdfExtractorService.normalizeWrappedText("O\uFB03CE"));
+        // Mixed-case technical names remain untouched
+        assertEquals("DevOps, FastAPI, GitHub", PdfExtractorService.normalizeWrappedText("DevOps, FastAPI, GitHub"));
+    }
+
+    @Test
+    @DisplayName("19. Employment date ranges split across a single newline rejoin safely without joining unrelated lines")
+    void testSplitDateRangeNormalization() {
+        assertEquals("Jan 2022 - Dec 2025", PdfExtractorService.normalizeWrappedText("Jan 2022 -\nDec 2025"));
+        assertEquals("01/2023 - 12/2025", PdfExtractorService.normalizeWrappedText("01/2023\n- 12/2025"));
+        assertEquals("Jan 2022 \u2013 Present", PdfExtractorService.normalizeWrappedText("Jan 2022 \u2013\nPresent"));
+
+        // Must NOT join unrelated lines, blank-line separated dates, bullet lines, or invalid dates
+        assertEquals("2020\n2021", PdfExtractorService.normalizeWrappedText("2020\n2021"));
+        assertEquals("Jan 2022 -\n\nDec 2025", PdfExtractorService.normalizeWrappedText("Jan 2022 -\n\nDec 2025"));
+        assertEquals("Jan 2022\n- Built REST APIs", PdfExtractorService.normalizeWrappedText("Jan 2022\n- Built REST APIs"));
+        assertEquals("13/2023\n- 12/2025", PdfExtractorService.normalizeWrappedText("13/2023\n- 12/2025"));
+        assertEquals("12/01/2023\n- 12/12/2025", PdfExtractorService.normalizeWrappedText("12/01/2023\n- 12/12/2025"));
+    }
 }

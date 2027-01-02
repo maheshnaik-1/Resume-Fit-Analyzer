@@ -33,6 +33,13 @@ public class PdfExtractorService {
     private static final Pattern SOFT_HYPHEN_WRAP_PATTERN = Pattern.compile("\u00AD[ \\t]*\\r?\\n[ \\t]*");
     private static final Pattern HYPHENATED_WRAP_PATTERN = Pattern.compile("([A-Za-z]{2,})-[ \\t]*\\r?\\n[ \\t]*([A-Za-z]{2,})");
     private static final Pattern SPLIT_SKILL_WRAP_PATTERN = Pattern.compile("([A-Za-z]{2,})[ \\t]*\\r?\\n[ \\t]*([A-Za-z]{2,})");
+    private static final Pattern UPPERCASE_LIGATURE_PATTERN = Pattern.compile("([A-Z]+)(ffi|ffl|ff|fi|fl)([A-Z]{2,})");
+    private static final String DATE_MONTH_TOKEN = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
+    private static final String DATE_START_TOKEN = "(?:" + DATE_MONTH_TOKEN + "[ \\t]+(?:19\\d{2}|20\\d{2})|(?:0?[1-9]|1[0-2])/(?:19\\d{2}|20\\d{2})|(?:19\\d{2}|20\\d{2}))";
+    private static final String DATE_END_TOKEN = "(?:" + DATE_MONTH_TOKEN + "[ \\t]+(?:19\\d{2}|20\\d{2})|(?:0?[1-9]|1[0-2])/(?:19\\d{2}|20\\d{2})|(?:19\\d{2}|20\\d{2})|Present|Current|Till[ \\t]+Date|Now)";
+    private static final Pattern SPLIT_DATE_RANGE_PATTERN = Pattern.compile(
+            "(?i)(?<![\\d./-])(" + DATE_START_TOKEN + ")(?:[ \\t]*([-–—])[ \\t]*\\r?\\n[ \\t]*|[ \\t]*\\r?\\n[ \\t]*([-–—])[ \\t]*)(" + DATE_END_TOKEN + ")(?![\\d./])"
+    );
     private static final Pattern PAGE_NUMBER_NORMALIZE_PATTERN = Pattern.compile("(?i)\\bpage\\s+\\d+(?:\\s+of\\s+\\d+)?\\b|\\b\\d+\\s*/\\s*\\d+\\b");
     private static final Pattern SECTION_HEADING_GUARD_PATTERN = Pattern.compile(
             "(?i)^(?:summary|objective|profile|skills?|technical\\s+skills?|experience|work\\s+experience|projects?|education|certifications?|achievements?|awards?|languages?|references?)\\s*:?$"
@@ -284,9 +291,30 @@ public class PdfExtractorService {
         if (text == null || text.isEmpty()) {
             return "";
         }
-        // 1. Remove Unicode soft hyphens (wrapped or inline)
-        String out = SOFT_HYPHEN_WRAP_PATTERN.matcher(text).replaceAll("");
+        // 1. Normalize non-breaking spaces, raw Unicode ligatures, and soft hyphens
+        String out = text.replace('\u00A0', ' ')
+                .replace("\uFB00", "ff")
+                .replace("\uFB01", "fi")
+                .replace("\uFB02", "fl")
+                .replace("\uFB03", "ffi")
+                .replace("\uFB04", "ffl")
+                .replace("\uFB05", "st")
+                .replace("\uFB06", "st");
+        out = SOFT_HYPHEN_WRAP_PATTERN.matcher(out).replaceAll("");
         out = out.replace("\u00AD", "");
+
+        // Repair lowercase expanded ligatures embedded inside ALL-CAPS words (e.g., "CERTIfiCATIONS" -> "CERTIFICATIONS")
+        Matcher ligMatcher = UPPERCASE_LIGATURE_PATTERN.matcher(out);
+        if (ligMatcher.find()) {
+            StringBuilder ligSb = new StringBuilder(out.length());
+            do {
+                ligMatcher.appendReplacement(ligSb, Matcher.quoteReplacement(
+                        ligMatcher.group(1) + ligMatcher.group(2).toUpperCase(Locale.ROOT) + ligMatcher.group(3)
+                ));
+            } while (ligMatcher.find());
+            ligMatcher.appendTail(ligSb);
+            out = ligSb.toString();
+        }
 
         // 2. Rejoin explicit hyphenated line wraps ONLY when the joined token is a known single-token canonical skill
         Matcher hyphenMatcher = HYPHENATED_WRAP_PATTERN.matcher(out);
@@ -321,7 +349,22 @@ public class PdfExtractorService {
             }
         }
         splitMatcher.appendTail(splitSb);
-        return splitSb.toString();
+        out = splitSb.toString();
+
+        // 4. Rejoin employment date ranges split across a single line break at a dash separator
+        Matcher dateWrapMatcher = SPLIT_DATE_RANGE_PATTERN.matcher(out);
+        if (dateWrapMatcher.find()) {
+            StringBuilder dateSb = new StringBuilder(out.length());
+            do {
+                String startDate = dateWrapMatcher.group(1);
+                String dash = dateWrapMatcher.group(2) != null ? dateWrapMatcher.group(2) : dateWrapMatcher.group(3);
+                String endDate = dateWrapMatcher.group(4);
+                dateWrapMatcher.appendReplacement(dateSb, Matcher.quoteReplacement(startDate + " " + dash + " " + endDate));
+            } while (dateWrapMatcher.find());
+            dateWrapMatcher.appendTail(dateSb);
+            out = dateSb.toString();
+        }
+        return out;
     }
 
     private void validateExtension(String filename) {

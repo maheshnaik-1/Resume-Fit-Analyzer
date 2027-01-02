@@ -1,0 +1,216 @@
+{
+  "dataset_version": "1.0.0",
+  "annotation_version": "1.0.0",
+  "fixed_clock_utc": "2026-12-30T00:00:00Z",
+  "description": "Phase 3.15 PDF compatibility evaluation suite (12 synthetic PDFs with fictional identities covering page geometry, embedded subset fonts, ligatures/Unicode, whitespace, coordinate positioning, 3-column grid, 3-page mixed headers/footers, unconventional headings, split dates, symbol-separated skills, metadata isolation, and mixed text+image).",
+  "cases": [
+    {
+      "id": "C-01",
+      "file": "c01_landscape_letter.pdf",
+      "layout": "landscape_letter",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "expect_extraction_success": true,
+      "required_extracted_tokens": ["SKILLS", "EXPERIENCE", "EDUCATION", "Java", "Spring Boot", "PostgreSQL", "Docker"],
+      "forbidden_extracted_tokens": [],
+      "job_description": "Required: Java, Spring Boot, PostgreSQL, Docker. 3+ years of Java experience. B.Tech in Computer Science.",
+      "expected_resume_skills": ["Docker", "Git", "Java", "PostgreSQL", "REST API", "Spring Boot"],
+      "expected_required_skills": ["Java", "Spring Boot", "Docker", "PostgreSQL"],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "3+ years (Java)", "level": "MANDATORY", "status": "SATISFIED" },
+        { "category": "EDUCATION", "label": "B.Tech", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "C-02",
+      "file": "c02_embedded_subset_font.pdf",
+      "layout": "embedded_subset_font",
+      "company": "Acme",
+      "role": "Python Developer",
+      "expect_extraction_success": true,
+      "required_extracted_tokens": ["SKILLS", "EXPERIENCE", "EDUCATION", "Python", "FastAPI", "PostgreSQL", "Docker"],
+      "forbidden_extracted_tokens": [],
+      "job_description": "Required: Python, FastAPI, PostgreSQL, Docker. 2+ years of Python experience. B.Tech in Information Technology.",
+      "expected_resume_skills": ["Docker", "FastAPI", "Git", "Linux", "PostgreSQL", "Python"],
+      "expected_required_skills": ["Python", "FastAPI", "Docker", "PostgreSQL"],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "2+ years (Python)", "level": "MANDATORY", "status": "SATISFIED" },
+        { "category": "EDUCATION", "label": "B.Tech", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "C-03",
+      "file": "c03_ligatures_unicode.pdf",
+      "layout": "ligatures_unicode",
+      "company": "Acme",
+      "role": "Java Developer",
+      "expect_extraction_success": true,
+      "required_extracted_tokens": ["SKILLS", "EXPERIENCE", "CERTIFICATIONS", "Spring Boot", "Data Visualization", "Proficient", "workflows", "SAA-C03"],
+      "forbidden_extracted_tokens": [],
+      "job_description": "Required: Java, Spring Boot, Docker, Data Visualization. 3+ years of Java experience. AWS Certified Solutions Architect.",
+      "expected_resume_skills": ["CI/CD", "Data Visualization", "Docker", "Git", "Java", "Spring Boot"],
+      "expected_required_skills": ["Java", "Spring Boot", "Docker", "Data Visualization"],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "3+ years (Java)", "level": "MANDATORY", "status": "SATISFIED" },
+        { "category": "CERTIFICATION", "label": "AWS Certified Solutions Architect", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "C-04",
+      "file": "c04_unusual_whitespace.pdf",
+      "layout": "unusual_whitespace",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "expect_extraction_success": true,
+      "required_extracted_tokens": ["TECHNICAL SKILLS", "EXPERIENCE", "Java", "Docker", "Git"],
+      "forbidden_extracted_tokens": [],
+      "job_description": "Required: Java, Spring Boot, PostgreSQL, Docker. 3+ years of Java experience.",
+      "expected_resume_skills": ["Docker", "Git", "Java", "PostgreSQL", "Spring Boot"],
+      "expected_required_skills": ["Java", "Spring Boot", "Docker", "PostgreSQL"],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "3+ years (Java)", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "C-05",
+      "file": "c05_coordinate_positioned.pdf",
+      "layout": "coordinate_positioned",
+      "company": "Acme",
+      "role": "Full Stack Developer",
+      "expect_extraction_success": true,
+      "required_extracted_tokens": ["SKILLS", "EDUCATION", "React", "TypeScript", "Node.js", "Express.js", "Docker", "Git"],
+      "forbidden_extracted_tokens": [],
+      "job_description": "Required: React, TypeScript, Node.js, Express.js, Docker, Git. B.Tech in Computer Science.",
+      "expected_resume_skills": ["Docker", "Express.js", "Git", "Node.js", "React", "TypeScript"],
+      "expected_required_skills": ["React", "Node.js", "Git", "Docker", "TypeScript", "Express.js"],
+      "expected_requirements": [
+        { "category": "EDUCATION", "label": "B.Tech", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "C-06",
+      "file": "c06_multicolumn_varied.pdf",
+      "layout": "multicolumn_varied",
+      "company": "Acme",
+      "role": "Java Developer",
+      "expect_extraction_success": true,
+      "required_extracted_tokens": ["SKILLS", "EXPERIENCE", "EDUCATION", "Java", "SQL", "Docker", "Git", "Jan 2022 - Dec 2025"],
+      "forbidden_extracted_tokens": [],
+      "job_description": "Required: Java, SQL, Docker, Git. B.Tech in Computer Science.",
+      "expected_resume_skills": ["Docker", "Git", "Java", "SQL"],
+      "expected_required_skills": ["Java", "SQL", "Git", "Docker"],
+      "expected_requirements": [
+        { "category": "EDUCATION", "label": "B.Tech", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "C-07",
+      "file": "c07_mixed_headers_footers_3p.pdf",
+      "layout": "mixed_headers_footers_3p",
+      "company": "Acme",
+      "role": "Cloud Engineer",
+      "expect_extraction_success": true,
+      "required_extracted_tokens": ["SKILLS", "EXPERIENCE", "EDUCATION", "CERTIFICATIONS", "AWS", "Kubernetes", "Cloud Prize 2024", "References available on request"],
+      "forbidden_extracted_tokens": ["FICTIONAL RESUME", "Template Ref: Azure"],
+      "job_description": "Required: AWS, Azure, Docker, Kubernetes, Linux, Git. CKA. B.Tech in Computer Science.",
+      "expected_resume_skills": ["AWS", "Docker", "Git", "Kubernetes", "Linux"],
+      "expected_required_skills": ["Git", "Docker", "Kubernetes", "AWS", "Azure", "Linux"],
+      "expected_requirements": [
+        { "category": "CERTIFICATION", "label": "CKA", "level": "MANDATORY", "status": "SATISFIED" },
+        { "category": "EDUCATION", "label": "B.Tech", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 83.33
+    },
+    {
+      "id": "C-08",
+      "file": "c08_unconventional_headings.pdf",
+      "layout": "unconventional_headings",
+      "company": "Acme",
+      "role": "Java Developer",
+      "expect_extraction_success": true,
+      "required_extracted_tokens": ["tEcHnIcAl sKiLlS", "Work history", "Academic Background", "Certifications & Licenses", "Java", "PMP"],
+      "forbidden_extracted_tokens": [],
+      "job_description": "Required: Java, Spring Boot, SQL, Docker, Git. 2+ years of Java experience. B.Tech in Computer Science. PMP.",
+      "expected_resume_skills": ["Docker", "Git", "Java", "SQL", "Spring Boot"],
+      "expected_required_skills": ["Java", "Spring Boot", "SQL", "Git", "Docker"],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "2+ years (Java)", "level": "MANDATORY", "status": "SATISFIED" },
+        { "category": "EDUCATION", "label": "B.Tech", "level": "MANDATORY", "status": "SATISFIED" },
+        { "category": "CERTIFICATION", "label": "PMP", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "C-09",
+      "file": "c09_split_dates.pdf",
+      "layout": "split_dates",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "expect_extraction_success": true,
+      "required_extracted_tokens": ["SKILLS", "EXPERIENCE", "Java", "Python", "Jan 2022", "Dec 2025", "01/2023", "12/2025"],
+      "forbidden_extracted_tokens": [],
+      "job_description": "Required: Java, Python, SQL, Docker. 3+ years of Java experience. 2+ years of Python experience.",
+      "expected_resume_skills": ["Docker", "Java", "Python", "SQL"],
+      "expected_required_skills": ["Java", "Python", "SQL", "Docker"],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "3+ years (Java)", "level": "MANDATORY", "status": "SATISFIED" },
+        { "category": "EXPERIENCE", "label": "2+ years (Python)", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "C-10",
+      "file": "c10_symbol_separated_skills.pdf",
+      "layout": "symbol_separated_skills",
+      "company": "Acme",
+      "role": "Backend Developer",
+      "expect_extraction_success": true,
+      "required_extracted_tokens": ["SKILLS", "EDUCATION", "Java", "Spring Boot", "PostgreSQL", "Docker", "Kubernetes", "CI/CD"],
+      "forbidden_extracted_tokens": [],
+      "job_description": "Required: Java, Spring Boot, PostgreSQL, Docker, Kubernetes, Git, REST API, CI/CD.",
+      "expected_resume_skills": ["CI/CD", "Docker", "Git", "Java", "Kubernetes", "PostgreSQL", "REST API", "Spring Boot"],
+      "expected_required_skills": ["Java", "Spring Boot", "REST API", "Git", "Docker", "Kubernetes", "CI/CD", "PostgreSQL"],
+      "expected_requirements": [],
+      "expected_ats_score": 100.0
+    },
+    {
+      "id": "C-11",
+      "file": "c11_metadata_properties.pdf",
+      "layout": "metadata_properties",
+      "company": "Acme",
+      "role": "Java Developer",
+      "expect_extraction_success": true,
+      "required_extracted_tokens": ["SKILLS", "EDUCATION", "Java", "SQL", "Git"],
+      "forbidden_extracted_tokens": ["Terraform", "Kafka", "Template Generator"],
+      "job_description": "Required: Java, SQL, Git, AWS, Azure, Kubernetes.",
+      "expected_resume_skills": ["Git", "Java", "SQL"],
+      "expected_required_skills": ["Java", "SQL", "Git", "Kubernetes", "AWS", "Azure"],
+      "expected_requirements": [],
+      "expected_ats_score": 50.0
+    },
+    {
+      "id": "C-12",
+      "file": "c12_mixed_text_image.pdf",
+      "layout": "mixed_text_image",
+      "company": "Acme",
+      "role": "Java Developer",
+      "expect_extraction_success": true,
+      "required_extracted_tokens": ["SKILLS", "EXPERIENCE", "EDUCATION", "Java", "SQL", "Docker", "Git"],
+      "forbidden_extracted_tokens": [],
+      "job_description": "Required: Java, SQL, Docker, Git. 2+ years of Java experience. B.Tech in Computer Science.",
+      "expected_resume_skills": ["Docker", "Git", "Java", "SQL"],
+      "expected_required_skills": ["Java", "SQL", "Git", "Docker"],
+      "expected_requirements": [
+        { "category": "EXPERIENCE", "label": "2+ years (Java)", "level": "MANDATORY", "status": "SATISFIED" },
+        { "category": "EDUCATION", "label": "B.Tech", "level": "MANDATORY", "status": "SATISFIED" }
+      ],
+      "expected_ats_score": 100.0
+    }
+  ]
+}
