@@ -15,6 +15,21 @@ public record SkillEvidenceSummaryDto(
         @JsonProperty("source_section") String sourceSection,
         @JsonProperty("counts_toward_match") boolean countsTowardMatch,
         @JsonProperty("reason_code") String reasonCode,
-        String explanation
+        String explanation,
+        @JsonProperty("evidence_category") String evidenceCategory
 ) {
+    /**
+     * Backward-compatible 6-arg constructor for callers constructing summaries without
+     * an explicit deterministic {@code evidenceCategory}.
+     */
+    public SkillEvidenceSummaryDto(
+            String canonicalSkill,
+            String evidenceTier,
+            String sourceSection,
+            boolean countsTowardMatch,
+            String reasonCode,
+            String explanation
+    ) {
+        this(canonicalSkill, evidenceTier, sourceSection, countsTowardMatch, reasonCode, explanation, null);
+    }
 }

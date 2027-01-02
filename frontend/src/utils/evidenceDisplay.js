@@ -1,3 +1,12 @@
+export const EVIDENCE_CATEGORY_LABELS = Object.freeze({
+    STRONG: { label: "Strong", tone: "success" },
+    MODERATE: { label: "Moderate", tone: "muted" },
+    WEAK: { label: "Weak", tone: "muted" },
+    INSUFFICIENT: { label: "Insufficient", tone: "warning" },
+    NEGATED: { label: "Negated", tone: "danger" },
+    THIRD_PARTY: { label: "Third Party", tone: "danger" },
+});
+
 export const EVIDENCE_TIER_LABELS = Object.freeze({
     DEMONSTRATED: { label: "Demonstrated", tone: "success" },
     DECLARED_SKILL: { label: "Declared Skill", tone: "success" },
@@ -39,6 +48,7 @@ export const REASON_CODE_LABELS = Object.freeze({
     CONCISE_SKILL_LIST: "Concise skill list",
     ORG_OWNERSHIP: "Organization context",
     TEAM_OWNERSHIP: "Team context",
+    NEGATED_EXPERIENCE: "Negated experience",
     INCIDENTAL_MENTION: "Incidental mention",
     INLINE_CERT: "Certification title",
     DEMONSTRATED_EVIDENCE: "Demonstrated evidence",
@@ -90,11 +100,35 @@ export function sanitizeEvidenceItems(rawEvidence) {
         const explanation =
             typeof item.explanation === "string" ? item.explanation.trim() : "";
 
+        // Optional deterministic category (absent or null on older payloads stays null).
+        // Any present but unknown/malformed value falls back conservatively to INSUFFICIENT.
+        let evidenceCategory = null;
+        let categoryLabel = null;
+        let categoryTone = null;
+        if (item.evidence_category !== undefined && item.evidence_category !== null) {
+            const rawCategory =
+                typeof item.evidence_category === "string"
+                    ? item.evidence_category.trim()
+                    : "";
+            if (rawCategory && Object.hasOwn(EVIDENCE_CATEGORY_LABELS, rawCategory)) {
+                evidenceCategory = rawCategory;
+                categoryLabel = EVIDENCE_CATEGORY_LABELS[rawCategory].label;
+                categoryTone = EVIDENCE_CATEGORY_LABELS[rawCategory].tone;
+            } else {
+                evidenceCategory = "INSUFFICIENT";
+                categoryLabel = EVIDENCE_CATEGORY_LABELS.INSUFFICIENT.label;
+                categoryTone = EVIDENCE_CATEGORY_LABELS.INSUFFICIENT.tone;
+            }
+        }
+
         sanitized.push({
             canonicalSkill,
             evidenceTier: tierKey,
             tierLabel: EVIDENCE_TIER_LABELS[tierKey].label,
             tierTone: EVIDENCE_TIER_LABELS[tierKey].tone,
+            evidenceCategory,
+            categoryLabel,
+            categoryTone,
             sourceSection: SOURCE_SECTION_LABELS[sectionKey],
             countsTowardMatch,
             reasonLabel: reasonKey ? REASON_CODE_LABELS[reasonKey] : "Other",

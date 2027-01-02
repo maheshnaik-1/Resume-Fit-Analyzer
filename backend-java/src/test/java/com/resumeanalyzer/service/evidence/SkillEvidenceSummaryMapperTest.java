@@ -54,7 +54,7 @@ class SkillEvidenceSummaryMapperTest {
             EvidenceTier tier = EvidenceTier.valueOf(dto.evidenceTier());
             assertEquals(tier.countsTowardMatchInParityMode(), dto.countsTowardMatch());
 
-            // Exact 6-key JSON contract
+            // Exact 7-key JSON contract (additive evidence_category)
             JsonNode node = objectMapper.valueToTree(dto);
             Set<String> keys = new HashSet<>();
             Iterator<String> fieldNames = node.fieldNames();
@@ -67,8 +67,12 @@ class SkillEvidenceSummaryMapperTest {
                     "source_section",
                     "counts_toward_match",
                     "reason_code",
-                    "explanation"
+                    "explanation",
+                    "evidence_category"
             ), keys);
+            assertNotNull(dto.evidenceCategory());
+            assertTrue(Set.of("STRONG", "MODERATE", "WEAK", "INSUFFICIENT", "NEGATED", "THIRD_PARTY")
+                    .contains(dto.evidenceCategory()));
         }
 
         assertEquals(9, seenTiers.size());
@@ -158,6 +162,8 @@ class SkillEvidenceSummaryMapperTest {
         assertEquals(ResumeSectionParserService.SECTION_OTHER, dto.sourceSection());
         assertEquals("DEMONSTRATED_EVIDENCE", dto.reasonCode());
         assertEquals("Supported by demonstrated usage evidence in the resume.", dto.explanation());
+        // Unknown/unapproved section must fall back conservatively to INSUFFICIENT, never STRONG/MODERATE
+        assertEquals("INSUFFICIENT", dto.evidenceCategory());
     }
 
     @Test
@@ -179,7 +185,52 @@ class SkillEvidenceSummaryMapperTest {
         assertEquals("DEMONSTRATED", aws.evidenceTier());
         assertEquals("PROJECTS", aws.sourceSection());
         assertEquals("ACTION_CLAUSE", aws.reasonCode());
+        assertEquals("STRONG", aws.evidenceCategory());
         assertTrue(aws.countsTowardMatch());
+    }
+
+    @Test
+    @DisplayName("5. Deterministic evidence categories cover all 6 values, fix NEGATED_EXPERIENCE, and fall back conservatively")
+    void testSixDeterministicCategoriesNegationAndConservativeFallbacks() {
+        List<SkillEvidenceRecord> records = List.of(
+                record("Java", "Java", "EXPERIENCE", "Built APIs in Java", EvidenceTier.DEMONSTRATED, "ACTION_CLAUSE"),
+                record("Python", "Python", "SKILLS", "Python", EvidenceTier.DECLARED_SKILL, "SKILLS_SECTION"),
+                record("Docker", "Docker", "SUMMARY", "Learning Docker", EvidenceTier.ASPIRATIONAL, "INCIDENTAL_MENTION"),
+                record("SQL", "SQL", "EXPERIENCE", "Ambiguous SQL", EvidenceTier.AMBIGUOUS_HOLD, "AMBIGUOUS_CONTEXT"),
+                record("Kubernetes", "Kubernetes", "SUMMARY", "No experience with Kubernetes", EvidenceTier.EXCLUDED_OWNERSHIP, "NEGATED_EXPERIENCE"),
+                record("Azure", "Azure", "EXPERIENCE", "Team managed Azure", EvidenceTier.EXCLUDED_OWNERSHIP, "TEAM_OWNERSHIP")
+        );
+
+        List<SkillEvidenceSummaryDto> summaries = SkillEvidenceSummaryMapper.toSummaries(new SkillEvidenceLedger(records));
+        assertEquals("STRONG", bySkill(summaries, "Java").evidenceCategory());
+        assertEquals("MODERATE", bySkill(summaries, "Python").evidenceCategory());
+        assertEquals("WEAK", bySkill(summaries, "Docker").evidenceCategory());
+        assertEquals("INSUFFICIENT", bySkill(summaries, "SQL").evidenceCategory());
+        assertEquals("THIRD_PARTY", bySkill(summaries, "Azure").evidenceCategory());
+
+        SkillEvidenceSummaryDto negated = bySkill(summaries, "Kubernetes");
+        assertEquals("NEGATED", negated.evidenceCategory());
+        assertEquals("NEGATED_EXPERIENCE", negated.reasonCode());
+        assertEquals("Explicitly stated as lacking experience in the resume; not counted toward match.", negated.explanation());
+        assertFalse(negated.countsTowardMatch());
+
+        // Conservative fallbacks for unknown/inconsistent combinations
+        assertEquals("INSUFFICIENT", SkillEvidenceSummaryMapper.resolveEvidenceCategory(null, "ACTION_CLAUSE", "PROJECTS"));
+        assertEquals("INSUFFICIENT", SkillEvidenceSummaryMapper.resolveEvidenceCategory(EvidenceTier.DEMONSTRATED, "ACTION_CLAUSE", "OTHER"));
+        assertEquals("INSUFFICIENT", SkillEvidenceSummaryMapper.resolveEvidenceCategory(EvidenceTier.DECLARED_SKILL, "SKILLS_SECTION", "OTHER"));
+        assertEquals("INSUFFICIENT", SkillEvidenceSummaryMapper.resolveEvidenceCategory(EvidenceTier.EXCLUDED_OWNERSHIP, "UNKNOWN_REASON", "EXPERIENCE"));
+
+        // Backward-compatible 6-arg DTO constructor
+        SkillEvidenceSummaryDto legacy = new SkillEvidenceSummaryDto("Java", "DECLARED_SKILL", "SKILLS", true, "SKILLS_SECTION", "Listed.");
+        assertNull(legacy.evidenceCategory());
+
+        // Ledger-to-detectResumeSkills consistency check
+        SkillEvidenceLedger ledger = new SkillEvidenceLedger(records);
+        assertEquals(List.of("Java", "Python"), ledger.getQualifyingSkills());
+    }
+
+    private SkillEvidenceSummaryDto bySkill(List<SkillEvidenceSummaryDto> summaries, String skill) {
+        return summaries.stream().filter(s -> skill.equals(s.canonicalSkill())).findFirst().orElseThrow();
     }
 
     private SkillEvidenceRecord record(

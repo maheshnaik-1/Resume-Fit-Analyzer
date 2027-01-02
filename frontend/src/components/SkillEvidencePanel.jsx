@@ -44,7 +44,7 @@ function SkillEvidencePanel({ evidence }) {
                 <div id={panelId} className="skill-evidence-list">
                     {items.map((item) => (
                         <div
-                            key={`${item.canonicalSkill}-${item.evidenceTier}-${item.sourceSection}`}
+                            key={item.canonicalSkill}
                             className="skill-evidence-row"
                         >
                             <div className="skill-evidence-row-top">
@@ -52,6 +52,13 @@ function SkillEvidencePanel({ evidence }) {
                                     {item.canonicalSkill}
                                 </span>
                                 <div className="skill-evidence-badges">
+                                    {item.categoryLabel && (
+                                        <span
+                                            className={`skill-evidence-badge tone-${item.categoryTone}`}
+                                        >
+                                            {item.categoryLabel}
+                                        </span>
+                                    )}
                                     <span
                                         className={`skill-evidence-badge tone-${item.tierTone}`}
                                     >

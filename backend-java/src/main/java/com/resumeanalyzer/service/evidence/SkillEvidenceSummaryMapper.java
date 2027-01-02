@@ -47,6 +47,7 @@ public final class SkillEvidenceSummaryMapper {
             "CONCISE_SKILL_LIST",
             "ORG_OWNERSHIP",
             "TEAM_OWNERSHIP",
+            "NEGATED_EXPERIENCE",
             "INCIDENTAL_MENTION",
             "INLINE_CERT",
             "DEMONSTRATED_EVIDENCE",
@@ -81,6 +82,7 @@ public final class SkillEvidenceSummaryMapper {
             String safeSection = sanitizeSourceSection(representative.sourceSection());
             String safeReason = sanitizeReasonCode(representative.reasonCode(), tier, safeSection);
             String explanation = resolveExplanation(tier, safeReason);
+            String evidenceCategory = resolveEvidenceCategory(tier, safeReason, safeSection);
 
             summaries.add(new SkillEvidenceSummaryDto(
                     canonicalSkill,
@@ -88,7 +90,8 @@ public final class SkillEvidenceSummaryMapper {
                     safeSection,
                     aggregated.countsTowardMatch(),
                     safeReason,
-                    explanation
+                    explanation,
+                    evidenceCategory
             ));
         }
         return List.copyOf(summaries);
@@ -167,8 +170,43 @@ public final class SkillEvidenceSummaryMapper {
             case EXCLUDED_OWNERSHIP -> switch (reasonCode) {
                 case "ORG_OWNERSHIP" -> "Mentioned in an organization-level context rather than personal work; not counted toward match.";
                 case "TEAM_OWNERSHIP" -> "Mentioned in a team-owned context rather than personal work; not counted toward match.";
+                case "NEGATED_EXPERIENCE" -> "Explicitly stated as lacking experience in the resume; not counted toward match.";
                 default -> "Mentioned in a non-personal ownership context; not counted toward match.";
             };
+        };
+    }
+
+    /**
+     * Maps approved tier/reason/section combinations onto deterministic, non-probabilistic
+     * explainability categories. Unknown or inconsistent combinations fall back conservatively
+     * to {@code INSUFFICIENT} and are never elevated to {@code STRONG} or {@code MODERATE}.
+     */
+    static String resolveEvidenceCategory(EvidenceTier tier, String safeReason, String safeSection) {
+        if (tier == null) {
+            return "INSUFFICIENT";
+        }
+        return switch (tier) {
+            case DEMONSTRATED -> (ResumeSectionParserService.SECTION_EXPERIENCE.equals(safeSection)
+                    || ResumeSectionParserService.SECTION_PROJECTS.equals(safeSection)
+                    || ResumeSectionParserService.SECTION_SUMMARY.equals(safeSection))
+                    ? "STRONG"
+                    : "INSUFFICIENT";
+            case DECLARED_SKILL, COURSEWORK_ONLY -> APPROVED_SOURCE_SECTIONS.contains(safeSection)
+                    ? "MODERATE"
+                    : "INSUFFICIENT";
+            case CERTIFICATION_MENTION, KEYWORD_ONLY, OBJECTIVE_ONLY, ASPIRATIONAL -> "WEAK";
+            case AMBIGUOUS_HOLD -> "INSUFFICIENT";
+            case EXCLUDED_OWNERSHIP -> {
+                if ("NEGATED_EXPERIENCE".equals(safeReason)) {
+                    yield "NEGATED";
+                }
+                if ("ORG_OWNERSHIP".equals(safeReason)
+                        || "TEAM_OWNERSHIP".equals(safeReason)
+                        || "NON_PERSONAL_OWNERSHIP".equals(safeReason)) {
+                    yield "THIRD_PARTY";
+                }
+                yield "INSUFFICIENT";
+            }
         };
     }
 }
